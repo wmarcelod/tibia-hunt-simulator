@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tibia-hunt-simulator"
+version = "0.1.0"
+description = "Plays a recorded Tibia hunt as a 2D board, from the data of tibia-vod-reader"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "pyarrow", "pillow"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+hunt2d = "hunt2d.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+hunt2d = ["*.html", "*.txt"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
