@@ -10,7 +10,7 @@ You can stop at any moment, follow the player, look at the whole place and write
 The data comes from [tibia-vod-reader](https://github.com/wmarcelod/tibia-vod-reader), which reads a video. This program does not touch the
 game, its memory, the mouse or the keyboard, and it has no pictures or files of the game.
 
-**This first version only plays a hunt.** The next step is to change something in the hunt and simulate the result, on the same board.
+It can also simulate the hunt with changes and tell which ones could make it better.
 
 ## Install
 
@@ -39,6 +39,34 @@ with an invented hunt. The page is one file and works without the internet. Its 
 | `--minimapa FOLDER` | folder of the minimap of another client |
 | `--sem-minimapa` | do not use the minimap |
 | `--json FILE` | also write the replay, for the button that opens files |
+
+## Simulate changes
+
+```
+hunt-sim ideas my_hunt.tables -o ideas.html
+```
+
+This command makes a simulation from the recorded hunt (map, route, monsters, habits of each player), changes one thing at a time, plays each
+change from many starts, and lists what gave more kills per hour. The ready list has about 40 ideas: reaction time, aim, number of monsters for
+an area spell, order of the spells, distance to the leader, when the leader leaves, route, equipment. The best ones are played again on new
+starts and with other guesses of what a video does not show (how soon monsters come back, their health). It takes some minutes.
+
+The page shows the recorded hunt, the simulated one and the best ideas on the same board, at the same moment: choose with the buttons on top.
+
+| You want | Command |
+|---|---|
+| only the recorded hunt and a simulated one | `hunt-sim reproduce my_hunt.tables --from 12:30 --minutes 5` |
+| to see one change | add `--set players.druid.follow.distance=3` |
+| to test ideas of your own | `hunt-sim ideas my_hunt.tables --idea "druid closer: players.druid.follow.distance=3"` |
+| a scenario file that you can edit | `hunt-sim from-reading my_hunt.tables --fit` |
+| to know how near the simulation is to your hunt | `hunt-sim check my_hunt.tables` |
+| a window for all of this except `ideas` | `hunt-sim gui` |
+
+More: [scenario values](docs/motor/SCENARIOS.md), [from a video](docs/motor/FROM-VIDEO.md), [examples](docs/motor/EXPERIMENTS.md).
+
+**It helps you to choose what to try in the game; it does not prove a gain.** The page has a table with recorded and simulated values: when they
+are far apart, do not trust the list. Of 39 values that were checked against recorded hunts, 21 agree ([validation](docs/motor/VALIDATION.md)).
+The measure is kills per hour, not experience or profit.
 
 ## Any place, any player
 

@@ -100,11 +100,27 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
 .ficha input[type="text"] { font: 14px var(--display); color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 8px; width: 100%; }
 .ficha label { font-size: 13px; }
 .ajuda { color: var(--fraco); font-size: 12px; margin: 0 0 8px; }
+.versoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.versoes[hidden] { display: none; }
+.versoes .botao { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.versoes .botao[aria-pressed="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+.app.pacote { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.app.pacote .corpo { grid-template-columns: minmax(0, 1fr) 380px; }
+.hip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--borda); font-size: 13px; }
+.hip:first-child { border-top: 0; padding-top: 0; }
+.hip .ganho { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.hip small { color: var(--fraco); font-size: 11.5px; }
+.hip small.dir { text-align: right; }
+.hip .bom { color: var(--vida-ok); } .hip .ruim { color: var(--vida-baixa); }
+.hip button { all: unset; cursor: pointer; text-decoration: underline; text-decoration-color: var(--destaque); text-underline-offset: 3px; }
+.hip button:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.hip button[aria-pressed="true"] { font-weight: 650; }
+details > summary { cursor: pointer; font-size: 13px; color: var(--fraco); padding: 6px 0; }
 .aviso { position: absolute; inset: auto 8px 40px 8px; background: rgba(16, 18, 21, 0.9); color: #eef0f3; border-radius: 6px; padding: 8px 10px; font-size: 13px; }
 @media (max-width: 760px) {
   html, body { height: auto; }
-  .app { height: auto; grid-template-rows: auto auto auto; }
-  .corpo { grid-template-columns: minmax(0, 1fr); }
+  .app, .app.pacote { height: auto; grid-template-rows: none; }
+  .corpo, .app.pacote .corpo { grid-template-columns: minmax(0, 1fr); }
   .mesa { display: flex; flex-direction: column; max-width: 100%; }
   .mesa #tela { height: auto; aspect-ratio: 1; }
   .controles-mesa { position: static; order: 2; justify-content: center; padding: 8px; }
@@ -126,6 +142,8 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
     </div>
   </header>
 
+  <nav class="versoes" id="versoes" aria-label="Qual hunt mostrar" hidden></nav>
+
   <main class="corpo">
     <section class="mesa" aria-label="Tabuleiro da hunt">
       <canvas id="tela"></canvas>
@@ -141,11 +159,25 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numer
     </section>
 
     <aside class="lateral">
+      <section class="cartao" id="cartao-hip" hidden>
+        <h2>Hipóteses: mortes por hora</h2>
+        <div id="hip"></div>
+        <details><summary>Sem ganho claro ou pior</summary><div id="hip-resto"></div></details>
+        <details><summary>Quem mais ganha com equipamento</summary><div id="hip-equip"></div></details>
+        <p class="ajuda" id="hip-sobre" style="margin:8px 0 0"></p>
+      </section>
       <section class="cartao">
         <h2>Party</h2>
         <table>
           <thead><tr><th>Membro</th><th>Vida</th><th class="num">Agora</th><th class="num">Média</th><th class="num" id="th-dps">Dano/s</th></tr></thead>
           <tbody id="party"></tbody>
+        </table>
+      </section>
+      <section class="cartao" id="cartao-num" hidden>
+        <h2>A simulação parece a hunt?</h2>
+        <table>
+          <thead><tr><th></th><th class="num">Gravada</th><th class="num">Simulada</th><th class="num">Dif.</th></tr></thead>
+          <tbody id="num"></tbody>
         </table>
       </section>
       <section class="cartao">
@@ -214,6 +246,50 @@ const REPLAY = /*REPLAY*/null;
   const marcasCv = $('marcas'), mctx = marcasCv.getContext('2d');
   const st = { t: 0, tocando: false, vel: 1, seguir: true, escala: 26, cx: 0, cy: 0, ultimoQuadro: -1, ultimoPainel: 0 };
   let R = null;     // replay carregado + índices
+  let PAC = null;   // várias versões da mesma hunt: { titulo, versoes: [{ nome, replay }], hipoteses, numeros }
+
+  // ------------------------------------------------------------------ versões e hipóteses
+  const br = (v, casas = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
+  const comSinal = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + br(Math.abs(v)) + ' %';
+  async function abrirPacote(p) {
+    PAC = p; PAC.prontos = [];
+    document.querySelector('.app').classList.add('pacote');
+    const nav = $('versoes');
+    nav.innerHTML = p.versoes.map((v, i) => `<button type="button" class="botao" data-v="${i}" title="${esc(v.nome)}">${esc(v.nome)}</button>`).join('');
+    nav.hidden = false;
+    const linha = (h) => {
+      const [m, a, b] = h.mortes, cls = h.veredito === 'confirmada' ? 'bom' : h.veredito === 'piora' ? 'ruim' : '';
+      const falha = (h.mundos || []).filter((w) => !(w[1] > 0)).map((w) => w[0]);
+      const nota = { confirmada: 'confirmada', depende: `não vale se: ${falha.join('; ')}`, arriscada: 'arriscada, a party apanha mais', 'sem efeito claro': 'sem efeito claro', piora: 'piora', equipamento: '' }[h.veredito];
+      return `<div class="hip"><span>${h.versao == null ? esc(h.texto) : `<button type="button" data-v="${h.versao}">${esc(h.texto)}</button>`}</span>`
+        + `<span class="ganho ${cls}">${m == null ? '–' : comSinal(m)}</span>`
+        + `<small>${esc(nota)}${h.dano == null ? '' : `${nota ? ', ' : ''}dano recebido ${comSinal(h.dano)}`}</small><small class="dir">${a == null ? '' : `${comSinal(a)} a ${comSinal(b)}`}</small></div>`;
+    };
+    const H = p.hipoteses;
+    $('cartao-hip').hidden = !H;
+    if (H) {
+      const de = (...v) => H.linhas.filter((h) => v.includes(h.veredito)).map(linha).join('');
+      $('hip').innerHTML = de('confirmada', 'depende', 'arriscada') || '<p class="ajuda">Nenhuma mudança testada mostrou ganho.</p>';
+      $('hip-resto').innerHTML = de('sem efeito claro', 'piora'); $('hip-equip').innerHTML = de('equipamento');
+      $('hip-sobre').textContent = `${H.hunts.toLocaleString('pt-BR')} hunts simuladas de ${H.minutos} min. A faixa menor é a margem de sorte. Isto escolhe o que testar no jogo, não prova o ganho.`;
+    }
+    $('cartao-num').hidden = !(p.numeros && p.numeros.length);
+    $('num').innerHTML = (p.numeros || []).map(([t, a, b, d]) => `<tr><td>${esc(t)}</td><td class="num">${a.toLocaleString('pt-BR')}</td><td class="num">${b.toLocaleString('pt-BR')}</td><td class="num">${d > 0 ? '+' : ''}${d} %</td></tr>`).join('');
+    await mostrarVersao(0);
+  }
+  async function mostrarVersao(i) {
+    const antes = R && { t: st.t - R.tempos[0], seguir: st.seguir, cx: st.cx, cy: st.cy };
+    await carregar(PAC.versoes[i].replay, false, PAC.prontos[i]);
+    PAC.prontos[i] = R;
+    if (antes) {
+      st.t = Math.min(R.tempos[R.tempos.length - 1], R.tempos[0] + antes.t);
+      st.seguir = antes.seguir; st.cx = antes.cx; st.cy = antes.cy;
+      $('seguir').setAttribute('aria-pressed', String(st.seguir));
+    }
+    for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === i));
+    desenhar(true);
+  }
+  document.addEventListener('click', (ev) => { const b = ev.target.closest && ev.target.closest('[data-v]'); if (b && PAC) mostrarVersao(Number(b.dataset.v)); });
 
   // ------------------------------------------------------------------ dados
   async function inflar(b64) {
@@ -240,7 +316,8 @@ const REPLAY = /*REPLAY*/null;
     return { w: m.w, h: m.h, x0: m.x0, y0: m.y0, z: m.z, trecho: m.trecho, imagem: cv };
   }
 
-  async function carregar(rep, exemplo) {
+  async function carregar(rep, exemplo, pronto) {
+    if (pronto) { R = pronto; mostrarCarregado(rep, exemplo); return; }
     if (!rep || ![1, 2].includes(rep.versao)) throw new Error('Este arquivo não é um replay do tabuleiro.');
     const mapas = await Promise.all((rep.mapas || [rep.mapa]).map(montarMapa));
     const ents = rep.entidades;
@@ -274,6 +351,11 @@ const REPLAY = /*REPLAY*/null;
     }
     R = { rep, mapas, onde: rep.quadros.map((q) => q.m || 0), ents, tempos, pos, jog, dono, soma, cont, painelIdx, maxDur, exemplo,
           dt: 1 / (rep.hz || 5), temDps: rep.quadros.some((q) => q.p && q.p.dps) };
+    mostrarCarregado(rep, exemplo);
+  }
+
+  function mostrarCarregado(rep, exemplo) {
+    const { tempos, mapas } = R, n = tempos.length;
     st.t = tempos[0]; st.seguir = true; st.ultimoQuadro = -1;
     $('seguir').setAttribute('aria-pressed', 'true');
     const dur = tempos[n - 1] - tempos[0];
@@ -538,7 +620,7 @@ const REPLAY = /*REPLAY*/null;
   // ------------------------------------------------------------------ anotações
   // { texto, x, y, z, t? }: x e y são do mapa do jogo; sem z, valem só no trecho (trecho) desta hunt; com t, só naquele instante.
   let notas = [], tileNovo = null;
-  const chave = () => 'hunt2d:' + $('titulo').textContent + ':' + R.tempos.length;
+  const chave = () => 'hunt2d:' + $('titulo').textContent + ':' + (PAC ? 'versoes' : R.tempos.length);
   const doMapa = (n, m) => (m.z == null ? n.z == null && n.trecho === m.trecho : n.z === m.z);
   function iniciarNotas() {
     notas = (R.rep.anotacoes || []).filter(valida);
@@ -714,7 +796,10 @@ const REPLAY = /*REPLAY*/null;
       if (rep && Array.isArray(rep.anotacoes) && !rep.quadros) {
         const novas = rep.anotacoes.filter(valida).filter((n) => !notas.some((o) => JSON.stringify(o) === JSON.stringify(n)));
         notas = notas.concat(novas); mudouNotas(); aviso('');
-      } else { pausar(); await carregar(rep, false); aviso(''); }
+      } else {
+        pausar(); PAC = null; $('versoes').hidden = $('cartao-hip').hidden = $('cartao-num').hidden = true;
+        document.querySelector('.app').classList.remove('pacote'); await carregar(rep, false); aviso('');
+      }
       ev.target.value = '';
     } catch (e) { aviso(`Não deu para abrir ${arq.name}: ${e.message}`); }
   });
@@ -776,7 +861,8 @@ const REPLAY = /*REPLAY*/null;
 
   (async () => {
     try {
-      if (REPLAY) await carregar(REPLAY, false);
+      if (REPLAY && REPLAY.versoes) await abrirPacote(REPLAY);
+      else if (REPLAY) await carregar(REPLAY, false);
       else await carregar(await exemplo(), true);
       desenhar(true);
     } catch (e) { aviso(`Não deu para mostrar o replay: ${e.message}`); }

@@ -1,0 +1,258 @@
+"""The words of the window in English and Portuguese."""
+from __future__ import annotations
+
+import locale
+import os
+import re
+
+LANGUAGES = {'en': 'English', 'pt': 'Português'}
+
+TEXT = {
+    'en': {
+        'title': 'Tibia hunt simulator',
+        'hunt': '1  The hunt', 'change': '2  What to change', 'compare': '3  Compare', 'watch': '4  Watch', 'supplies': '5  Supplies',
+        'choose': 'Choose…', 'stop': 'Stop', 'json_files': 'Scenarios', 'reading_files': 'Files of tibia-vod-reader', 'lap_files': 'CSV or files of tibia-vod-reader',
+        'csv_files': 'CSV tables', 'all_files': 'All files',
+        # 1
+        'example': 'An example', 'party-circuit': 'Party of five', 'solo-loop': 'One paladin',
+        'file': 'A scenario file', 'reading': 'From a video reading', 'reading_help': 'A file (.jsonl) that tibia-vod-reader made from a recorded hunt. The scenario is written beside it.',
+        'folder': 'From a hunt folder', 'folder_help': 'The folder with the tables of one hunt that tibia-vod tables made (it has a file hunt.json).',
+        'reproduce': 'Reproduce', 'from_at': 'from (12:30)',
+        'reproduce_help': 'Reproduce: a page with the recorded hunt on the left and a simulated one on the right. Both begin with the same picture.',
+        'fit': 'Make it more like the video (slower)', 'make': 'Make the scenario', 'leads': 'Who walks in front?',
+        'ask_role': 'The spells of these players were not read. What are they?', 'ask_leader': 'It is not clear who leads. Choose, then press the button again.',
+        'none': 'leave out', 'usually': '{0} ({1})',
+        'report_language': 'Words that begin with -- are options of the command line; --fit is the box “Make it more like the video”.',
+        'd_party-circuit': 'An invented cave with ten places for a box. The knight leads. Habits come from recorded party hunts, cave and monsters are invented.',
+        'd_solo-loop': 'A smaller invented cave with weaker monsters. Nothing here was measured: use it to try things out.',
+        'd_players': 'Players', 'd_leads': '{0} (leads)', 'd_monsters': 'Monsters at the same time', 'd_kinds': 'Kinds', 'd_kind': '{0} ({1} health)',
+        'd_boxes': 'Places for a box', 'd_map': 'Letters: places for a box. Dots: places where monsters are born.',
+        # 2
+        'now': 'now', 'new': 'new', 'reset': 'Reset all', 'player': 'Player', 'other': 'Other change', 'spells': 'Attack spells: the first one that is ready and hits enough monsters is cast',
+        's_spell': 'spell', 's_from': 'monsters', 's_when': 'when', 's_least': 'Wait for so many monsters', 'up': 'Up', 'down': 'Down',
+        'always': 'always', 'new_box': 'new box', 'old_box': 'old box', 'walking': 'walking', 'never': 'never',
+        'v_points': 'Monsters in the cave at the same time', 'v_hp': 'Health of the monsters (%)', 'v_hits': 'Damage of the monsters (%)',
+        'v_respawn': 'Seconds until a dead monster comes back', 'v_damage': 'Damage of the whole party (%)',
+        'v_wait': 'Longest wait of the leader for monsters behind him (s)', 'v_rule': 'The leader leaves a box',
+        'v_rate': 'How early he leaves (2 = twice as ready to go)', 'v_count': 'He leaves with so many monsters left', 'v_seconds': 'He leaves after so many seconds',
+        'v_distance': 'Distance to the leader (tiles)', 'v_heal': '{0} on {1} below this health (%)', 'v_potion': 'Drinks {0} below this health (%)',
+        'v_potion_mana': 'Drinks {0} below this mana (%)', 'v_own': 'Damage of this player (%)',
+        'by_health': 'like the recorded knight', 'by_count': 'when few monsters are left', 'by_time': 'after a fixed time',
+        'self': 'himself', 'leader': 'the leader', 'weakest': 'the weakest',
+        'h_points': 'This map has room for {0}. More monsters make larger boxes.', 'h_hp': '100 = as it is, 120 = one fifth more health.',
+        'h_hits': '100 = as it is. It counts for normal hits and for area attacks.', 'h_respawn': 'Counted from the death. Every monster comes back a little earlier or later.',
+        'h_damage': '100 = as it is, 110 = every player hits 10 % harder.',
+        'h_wait': 'This makes the box large or small before the fight: 0 = he never waits and brings fewer monsters. The time is for one way from box to box.',
+        'h_rule': 'Like the recorded knight: he looks at the health of all monsters near him together. The other two are simple rules.',
+        'h_rate': 'Below 1 he stays longer and kills more of the box, above 1 he goes on earlier.', 'h_count': 'Monsters within {0} tiles of him count. He stays {1} s at least and {2} s at most.',
+        'h_seconds': 'He stays {0} s at least and {1} s at most.', 'h_distance': '1 = beside the leader.', 'h_heal': '101 = always, also with full health.',
+        'h_rhythm': 'Here in a fixed rhythm of {0} s. 101 = always, also with full health.', 'h_potion': '0 = never.', 'h_potion_mana': '0 = never.',
+        'h_potion_both': '0 = not for his health. He still drinks it when his mana is low: that limit is the next field.',
+        'h_potion_mana_both': '0 = not for his mana. He still drinks it when his health is low: that limit is the field before this one.', 'h_own': '100 = as it is. The others stay the same.',
+        'h_spells': 'Choose a line. Up and down change the order. “new box”: only while the box is fresh.\n'
+                    'A spell can be there twice with other limits. To stop it, set every line of it to “never”.',
+        'h_other': 'For everything else: path=value as on the command line. More than one: put ; between them.\nSome examples: new_box.age_s=3; players.druid.delay.median_s=0.2; '
+                   'players.knight.taken*=0.9; players.monk.attack[0].spell=exori mas pug; monsters.forget_s=5\nAll names are in docs/SCENARIOS.md.',
+        'h_click': 'Click into a field: its explanation appears here.',
+        'no_changes': 'Nothing is changed yet. Variant B is the same as variant A.', 'changes': 'Variant B is different from variant A in:', 'c_line': '{0}: {1} → {2}',
+        'c_spell': '{0}, attack spell {1}: {2} → {3}', 'c_rule': '{0} (from {1} monsters, {2})', 'c_same_line': 'The same for the command line:',
+        'c_twice': '{0}. The spell is also in line {1}: {2}', 'point': '.',
+        # 3
+        'runs': 'Pairs of runs', 'minutes': 'Minutes of each run', 'jobs': 'Processes', 'fresh': 'Other random worlds (to check a good result again)', 'start': 'Compare A and B',
+        'a_is': 'A: {0}, as it is', 'b_is': 'B: with your changes ({0})', 'takes': 'This takes {0}, depending on the computer.',
+        'under': 'less than a minute', 'around': 'about {0} min', 'compare_empty': 'Both variants start in the same random worlds. The more pairs of runs, the smaller the difference that can be seen. The result appears here.',
+        'compared': '{0}. {1} pairs of runs, {2} min each. B: {3}',
+        't_what': 'value', 't_a': 'A', 't_b': 'B', 't_diff': 'difference', 't_range': '95 % range', 't_result': 'result',
+        'kills_per_h': 'Monsters killed per hour', 'xp_per_h': 'XP per hour (without bonus)', 'damage_per_h': 'Damage of the party per hour', 'laps_per_h': 'Laps per hour',
+        'box_s': 'Seconds in a box', 'damage_taken_per_h': 'Damage taken per hour', 'zero_health_per_h': 'Deaths: times at zero health per hour', 'lowest': 'Lowest health of {0} (%)',
+        'better': 'B is better', 'worse': 'B is worse', 'higher': 'higher in B', 'lower': 'lower in B', 'longer': 'longer in B', 'shorter': 'shorter in B',
+        'open': 'no clear difference', 'equal': 'the same', 'too few': 'too few runs', 'not measured': 'not measured',
+        'head_better': 'B is better: {0} monsters per hour ({1}).', 'head_worse': 'B is worse: {0} monsters per hour ({1}).',
+        'head_open': 'No clear difference in monsters per hour: {0} ({1}). These runs would probably find about {2} or more.', 'head_equal': 'No difference: the same number of kills in every run.',
+        'head_few': 'Only {0} pairs of runs. For a conclusion use {1} or more.', 'head_none': 'No kills were measured. Use more minutes.',
+        'but_laps': 'The laps are now faster than the monsters come back.', 'but_deaths': 'But the players are at zero health more often.', 'to': '{0} to {1}',
+        'compare_note': 'Nobody dies in the simulator: a player at zero health plays on, and the moment is counted. Lowest health: mean over the runs. The range says where the true difference of the '
+                        'simulation probably is; about one range in 20 is wrong by luck. This is not the game: try a good change there too.',
+        'failed_runs': '{0} runs failed and are left out: {1}', 'save': 'Save as a table (CSV)…', 'copy': 'Copy the command line', 'copied': 'Copied. Paste it in a terminal (on Windows: PowerShell) to do the same.',
+        'saved': 'Saved: {0}',
+        # 4
+        'which': 'Variant', 'world': 'Random world (a number)', 'length': 'Minutes', 'play': 'Play and open in the browser', 'again': 'Open it again',
+        'watch_empty': 'The program plays one hunt and opens a page with the board in your browser: players, monsters, the areas of the spells, and a bar for the time. The page needs no internet.\n\n'
+                       'With the same number A and B have the same start, so you can look at them one after the other.',
+        'watch_done': 'The page is open in your browser. It is this file:\n{0}\n\nIt is a temporary file. To keep it, save the page in the browser.',
+        # 5
+        'laps_file': 'Your laps', 'want': 'Laps that you want to make', 'have': 'What you bring', 'have_help': 'For example: mana potion=600, health potion=80. Can be empty.',
+        'more': 'More options', 'more_help': 'As on the command line. The text of the result names some of them, for example --every 10 or --way-in "mana potion=30". Can be empty.',
+        'count': 'Calculate',
+        'supplies_empty': 'How much to bring, when to leave, and what ends first, from laps that you really played. It does not use the simulator.\n\n'
+                          'Give a file of tibia-vod-reader, or write a small table in a spreadsheet and save it as CSV:\n\nlap,item,used\n1,mana potion,55\n1,health potion,4\n'
+                          '2,mana potion,61\n2,health potion,0\n3,mana potion,48\n3,health potion,6\n\nLap “in” and lap “back” are the ways to and from the cave. A value that you do not know stays empty, 0 means '
+                          'nothing was used. At least 3 laps are needed.',
+        # messages
+        'ready': 'Choose a hunt, change something, compare.', 'working': 'Working…', 'runs_done': '{0} of {1} runs.', 'left': '{0} left.', 'm_health': 'Looking for the health of the monsters, {0} of {1}…',
+        'm_fit': 'Making it more like the video, round {0} of {1} at most…', 'm_check': 'Checking against the video…',
+        'loaded': 'Ready: {0}.', 'made': 'Done. The scenario is in {0}', 'done': 'Done.', 'stopped': 'Stopped.', 'failed': 'It did not work: {0}',
+        'no_file': 'There is no file with this name: {0}', 'no_folder': 'There is no folder with this name: {0}', 'bad_time': '{0} is not a time of the hunt (use 12:30)',
+        'no_reading': 'First choose a file or a hunt folder of tibia-vod-reader.', 'no_laps': 'First choose a file with your laps.',
+        'bad_number': '{0}: “{1}” is not a number.', 'bad_whole': '{0}: a whole number is needed, not “{1}”.', 'bad_range': '{0}: use a number from {1} to {2}.',
+        'no_program': 'The program {0} is missing. Extract the whole zip file again.', 'bad_quotes': 'A quotation mark is missing in {0}',
+        'bad_change': 'This change does not work: {0}', 'same': 'B is the same as A. Change something in part 2 first.', 'no_hunt': 'First choose a hunt in part 1.',
+        'replace': 'This file is already there:\n{0}\n\nReplace it?', 'quit': 'The program is still working. Stop and close?',
+    },
+    'pt': {
+        'title': 'Simulador de hunt de Tibia',
+        'hunt': '1  A hunt', 'change': '2  O que mudar', 'compare': '3  Comparar', 'watch': '4  Assistir', 'supplies': '5  Suprimentos',
+        'choose': 'Escolher…', 'stop': 'Parar', 'json_files': 'Cenários', 'reading_files': 'Arquivos do tibia-vod-reader', 'lap_files': 'CSV ou arquivos do tibia-vod-reader',
+        'csv_files': 'Tabelas CSV', 'all_files': 'Todos os arquivos',
+        'example': 'Um exemplo', 'party-circuit': 'Party de cinco', 'solo-loop': 'Um paladin',
+        'file': 'Um arquivo de cenário', 'reading': 'De uma leitura de vídeo', 'reading_help': 'Um arquivo (.jsonl) que o tibia-vod-reader fez de uma hunt gravada. O cenário fica ao lado dele.',
+        'folder': 'De uma pasta de hunt', 'folder_help': 'A pasta com as tabelas de uma hunt, feita pelo tibia-vod tables (ela tem um arquivo hunt.json).',
+        'reproduce': 'Reproduzir', 'from_at': 'a partir de (12:30)',
+        'reproduce_help': 'Reproduzir: uma página com a hunt gravada à esquerda e uma simulada à direita. As duas começam com a mesma imagem.',
+        'fit': 'Deixar mais parecido com o vídeo (demora mais)', 'make': 'Fazer o cenário', 'leads': 'Quem anda na frente?',
+        'ask_role': 'As magias destes jogadores não foram lidas. O que eles são?', 'ask_leader': 'Não está claro quem lidera. Escolha e aperte o botão de novo.',
+        'none': 'deixar de fora', 'usually': '{0} ({1})',
+        'report_language': 'O texto do relatório sai em inglês. As palavras que começam com -- são opções da linha de comando; --fit é a caixa “Deixar mais parecido com o vídeo”.',
+        'd_party-circuit': 'Uma cave inventada com dez lugares de box. O knight lidera. Os hábitos vêm de hunts de party gravadas; a cave e os monstros são inventados.',
+        'd_solo-loop': 'Uma cave inventada menor, com monstros mais fracos. Nada aqui foi medido: use para experimentar.',
+        'd_players': 'Jogadores', 'd_leads': '{0} (lidera)', 'd_monsters': 'Monstros ao mesmo tempo', 'd_kinds': 'Espécies', 'd_kind': '{0} ({1} de vida)',
+        'd_boxes': 'Lugares de box', 'd_map': 'Letras: lugares de box. Pontos: lugares onde nascem monstros.',
+        'now': 'agora', 'new': 'novo', 'reset': 'Desfazer tudo', 'player': 'Jogador', 'other': 'Outra mudança', 'spells': 'Magias de ataque: sai a primeira que está pronta e acerta monstros suficientes',
+        's_spell': 'magia', 's_from': 'monstros', 's_when': 'quando', 's_least': 'Esperar tantos monstros', 'up': 'Subir', 'down': 'Descer',
+        'always': 'sempre', 'new_box': 'box nova', 'old_box': 'box velha', 'walking': 'andando', 'never': 'nunca',
+        'v_points': 'Monstros na cave ao mesmo tempo', 'v_hp': 'Vida dos monstros (%)', 'v_hits': 'Dano dos monstros (%)',
+        'v_respawn': 'Segundos até um monstro morto voltar', 'v_damage': 'Dano da party inteira (%)',
+        'v_wait': 'Espera máxima do líder pelos monstros atrás dele (s)', 'v_rule': 'O líder sai da box',
+        'v_rate': 'Quão cedo ele sai (2 = duas vezes mais disposto a ir)', 'v_count': 'Ele sai quando restam tantos monstros', 'v_seconds': 'Ele sai depois de tantos segundos',
+        'v_distance': 'Distância até o líder (sqm)', 'v_heal': '{0} {1} abaixo desta vida (%)', 'v_potion': 'Bebe {0} abaixo desta vida (%)',
+        'v_potion_mana': 'Bebe {0} abaixo desta mana (%)', 'v_own': 'Dano deste jogador (%)',
+        'by_health': 'como o knight gravado', 'by_count': 'quando restam poucos monstros', 'by_time': 'depois de um tempo fixo',
+        'self': 'em si mesmo', 'leader': 'no líder', 'weakest': 'no mais fraco',
+        'h_points': 'Neste mapa cabem {0}. Mais monstros fazem boxes maiores.', 'h_hp': '100 = como está, 120 = um quinto a mais de vida.',
+        'h_hits': '100 = como está. Vale para os golpes normais e para os ataques em área.', 'h_respawn': 'Conta a partir da morte. Cada monstro volta um pouco antes ou depois.',
+        'h_damage': '100 = como está, 110 = cada jogador bate 10 % mais forte.',
+        'h_wait': 'Isto deixa a box grande ou pequena antes da luta: 0 = ele nunca espera e traz menos monstros. O tempo vale para um caminho de box a box.',
+        'h_rule': 'Como o knight gravado: ele olha a vida somada de todos os monstros perto dele. As outras duas são regras simples.',
+        'h_rate': 'Abaixo de 1 ele fica mais e mata mais da box, acima de 1 ele segue mais cedo.', 'h_count': 'Contam os monstros até {0} sqm dele. Ele fica no mínimo {1} s e no máximo {2} s.',
+        'h_seconds': 'Ele fica no mínimo {0} s e no máximo {1} s.', 'h_distance': '1 = ao lado do líder.', 'h_heal': '101 = sempre, também com a vida cheia.',
+        'h_rhythm': 'Aqui em um ritmo fixo de {0} s. 101 = sempre, também com a vida cheia.', 'h_potion': '0 = nunca.', 'h_potion_mana': '0 = nunca.',
+        'h_potion_both': '0 = não pela vida. Ele ainda bebe quando a mana está baixa: esse limite é o próximo campo.',
+        'h_potion_mana_both': '0 = não pela mana. Ele ainda bebe quando a vida está baixa: esse limite é o campo anterior.', 'h_own': '100 = como está. Os outros ficam iguais.',
+        'h_spells': 'Escolha uma linha. Subir e descer mudam a ordem. “box nova”: só enquanto a box é recente.\n'
+                    'Uma magia pode aparecer duas vezes com outros limites. Para tirar a magia, ponha “nunca” em todas as linhas dela.',
+        'h_other': 'Para todo o resto: caminho=valor, como na linha de comando. Mais de uma: separe com ;.\nAlguns exemplos: new_box.age_s=3; players.druid.delay.median_s=0.2; '
+                   'players.knight.taken*=0.9; players.monk.attack[0].spell=exori mas pug; monsters.forget_s=5\nAqui o decimal é com ponto. Todos os nomes estão em docs/SCENARIOS.md (em inglês).',
+        'h_click': 'Clique em um campo: a explicação dele aparece aqui.',
+        'no_changes': 'Nada foi mudado ainda. A variante B é igual à variante A.', 'changes': 'A variante B é diferente da variante A em:', 'c_line': '{0}: {1} → {2}',
+        'c_spell': '{0}, magia de ataque {1}: {2} → {3}', 'c_rule': '{0} (a partir de {1} monstros, {2})', 'c_same_line': 'O mesmo na linha de comando:',
+        'c_twice': '{0}. A magia também está na linha {1}: {2}', 'point': ',',
+        'runs': 'Pares de rodadas', 'minutes': 'Minutos de cada rodada', 'jobs': 'Processos', 'fresh': 'Outros mundos aleatórios (para conferir de novo um bom resultado)', 'start': 'Comparar A e B',
+        'a_is': 'A: {0}, como está', 'b_is': 'B: com as suas mudanças ({0})', 'takes': 'Isto leva {0}, dependendo do computador.',
+        'under': 'menos de um minuto', 'around': 'cerca de {0} min', 'compare_empty': 'As duas variantes começam nos mesmos mundos aleatórios. Quanto mais pares de rodadas, menor a diferença que aparece. O resultado aparece aqui.',
+        'compared': '{0}. {1} pares de rodadas, {2} min cada. B: {3}',
+        't_what': 'valor', 't_a': 'A', 't_b': 'B', 't_diff': 'diferença', 't_range': 'faixa de 95 %', 't_result': 'resultado',
+        'kills_per_h': 'Monstros mortos por hora', 'xp_per_h': 'XP por hora (sem bônus)', 'damage_per_h': 'Dano da party por hora', 'laps_per_h': 'Voltas por hora',
+        'box_s': 'Segundos em uma box', 'damage_taken_per_h': 'Dano recebido por hora', 'zero_health_per_h': 'Mortes: vezes com vida zero por hora', 'lowest': 'Menor vida: {0} (%)',
+        'better': 'B é melhor', 'worse': 'B é pior', 'higher': 'maior em B', 'lower': 'menor em B', 'longer': 'mais longo em B', 'shorter': 'mais curto em B',
+        'open': 'sem diferença clara', 'equal': 'igual', 'too few': 'poucas rodadas', 'not measured': 'não medido',
+        'head_better': 'B é melhor: {0} monstros por hora ({1}).', 'head_worse': 'B é pior: {0} monstros por hora ({1}).',
+        'head_open': 'Sem diferença clara em monstros por hora: {0} ({1}). Estas rodadas provavelmente achariam cerca de {2} ou mais.', 'head_equal': 'Nenhuma diferença: o mesmo número de kills em todas as rodadas.',
+        'head_few': 'Só {0} pares de rodadas. Para uma conclusão use {1} ou mais.', 'head_none': 'Nenhum kill foi medido. Use mais minutos.',
+        'but_laps': 'Agora as voltas são mais rápidas do que o respawn dos monstros.', 'but_deaths': 'Mas os jogadores ficam com vida zero mais vezes.', 'to': '{0} a {1}',
+        'compare_note': 'Ninguém morre no simulador: um jogador com vida zero continua, e o momento é contado. Menor vida: média das rodadas. A faixa diz onde a diferença verdadeira da simulação '
+                        'provavelmente está; cerca de uma faixa em 20 erra por sorte. Isto não é o jogo: teste lá também uma mudança boa.',
+        'failed_runs': '{0} rodadas falharam e ficaram de fora: {1}', 'save': 'Salvar como tabela (CSV)…', 'copy': 'Copiar a linha de comando', 'copied': 'Copiado. Cole em um terminal (no Windows: PowerShell) para fazer o mesmo.',
+        'saved': 'Salvo: {0}',
+        'which': 'Variante', 'world': 'Mundo aleatório (um número)', 'length': 'Minutos', 'play': 'Jogar e abrir no navegador', 'again': 'Abrir de novo',
+        'watch_empty': 'O programa joga uma hunt e abre no seu navegador uma página com o tabuleiro: jogadores, monstros, as áreas das magias e uma barra de tempo. A página não precisa de internet.\n\n'
+                       'Com o mesmo número, A e B têm o mesmo começo, então você pode ver uma depois da outra.',
+        'watch_done': 'A página está aberta no seu navegador. É este arquivo:\n{0}\n\nÉ um arquivo temporário. Para guardar, salve a página no navegador.',
+        'laps_file': 'As suas voltas', 'want': 'Voltas que você quer fazer', 'have': 'O que você leva', 'have_help': 'Por exemplo: mana potion=600, health potion=80. Pode ficar vazio.',
+        'more': 'Mais opções', 'more_help': 'Como na linha de comando. O texto do resultado cita algumas, por exemplo --every 10 ou --way-in "mana potion=30". Pode ficar vazio.',
+        'count': 'Calcular',
+        'supplies_empty': 'Quanto levar, quando sair e o que acaba primeiro, a partir de voltas que você jogou de verdade. Não usa o simulador.\n\n'
+                          'Dê um arquivo do tibia-vod-reader, ou escreva uma pequena tabela em uma planilha e salve como CSV:\n\nlap,item,used\n1,mana potion,55\n1,health potion,4\n'
+                          '2,mana potion,61\n2,health potion,0\n3,mana potion,48\n3,health potion,6\n\nA volta “in” e a volta “back” são os caminhos de ida e de volta da cave. Um valor que você não sabe fica vazio; 0 quer '
+                          'dizer que nada foi usado. São necessárias pelo menos 3 voltas. O texto do resultado sai em inglês.',
+        'ready': 'Escolha uma hunt, mude algo, compare.', 'working': 'Trabalhando…', 'runs_done': '{0} de {1} rodadas.', 'left': 'Falta {0}.', 'm_health': 'Procurando a vida dos monstros, {0} de {1}…',
+        'm_fit': 'Deixando mais parecido com o vídeo, passo {0} de no máximo {1}…', 'm_check': 'Conferindo com o vídeo…',
+        'loaded': 'Pronto: {0}.', 'made': 'Pronto. O cenário está em {0}', 'done': 'Pronto.', 'stopped': 'Parado.', 'failed': 'Não funcionou: {0}',
+        'no_file': 'Não existe arquivo com este nome: {0}', 'no_folder': 'Não existe pasta com este nome: {0}', 'bad_time': '{0} não é um tempo da hunt (use 12:30)',
+        'no_reading': 'Primeiro escolha um arquivo ou uma pasta de hunt do tibia-vod-reader.', 'no_laps': 'Primeiro escolha um arquivo com as suas voltas.',
+        'bad_number': '{0}: “{1}” não é um número.', 'bad_whole': '{0}: precisa ser um número inteiro, não “{1}”.', 'bad_range': '{0}: use um número de {1} a {2}.',
+        'no_program': 'Falta o programa {0}. Extraia o arquivo zip inteiro de novo.', 'bad_quotes': 'Falta uma aspa em {0}',
+        'bad_change': 'Esta mudança não funciona: {0}', 'same': 'B é igual a A. Primeiro mude algo na parte 2.', 'no_hunt': 'Primeiro escolha uma hunt na parte 1.',
+        'replace': 'Este arquivo já existe:\n{0}\n\nSubstituir?', 'quit': 'O programa ainda está trabalhando. Parar e fechar?',
+    },
+}
+
+# What the program says in English -> in Portuguese, for the messages that a person meets most.  The first pattern that fits the whole line counts
+SAID = [(re.compile(a), b) for a, b in (
+    # files and scenarios
+    (r'(.+): cannot be read \(No such file or directory\)', '{0}: este arquivo não existe'),
+    (r'(.+): cannot be read \((.+)\)', '{0}: não foi possível ler este arquivo ({1})'),
+    (r"\[Errno 2\] No such file or directory: '(.+)'", '{0}: este arquivo não existe'),
+    (r"\[Errno 13\] Permission denied: '(.+)'", '{0}: sem permissão. O arquivo está aberto em outro programa?'),
+    (r'Permission denied', 'sem permissão. O arquivo está aberto em outro programa?'),
+    (r'(.+): this is not JSON: .*line (\d+) column (\d+).*', '{0}: isto não é JSON. O erro está na linha {1}, coluna {2}'),
+    (r'(.+): this is not JSON: .*', '{0}: isto não é um arquivo JSON'),
+    (r'(.+): this file is not a scenario of hunt-sim\. Start from one with: (.+) FILE', '{0}: este arquivo não é um cenário do hunt-sim. Comece por um com: {1} ARQUIVO'),
+    (r'there is no scenario (.+)\. Known: (.+), or give a file', 'não existe o cenário {0}. Existem: {1}, ou dê um arquivo'),
+    (r'(.+): there is no (.+) here, only (.+) \(write \+ before the path to add it\)', '{0}: aqui não existe {1}, só {2} (para criar, escreva + antes do caminho)'),
+    (r'(.+): there is no (.+) here, only (.+)', '{0}: aqui não existe {1}, só {2}'),
+    (r'(.+) is not a change \(use .+\)', '{0} não é uma mudança (use caminho=valor, caminho*=fator ou caminho+=número)'),
+    (r'(.+): nothing is found there', '{0}: não há nada neste caminho'),
+    (r'(.+): there is (.+), so this must be a number', '{0}: o valor de agora é {1}, então precisa ser um número'),
+    (r'(.+): (.+) is asked of a plain value \((.+)\)', '{0}: {1} não existe, porque o que vem antes é só um valor ({2})'),
+    (r'(.+): missing', '{0}: falta'),
+    (r'(.+): a whole number is needed, not (.+)', '{0}: precisa ser um número inteiro, não {1}'),
+    (r'(.+): a number is needed, not (.+)', '{0}: precisa ser um número, não {1}'),
+    (r'(.+): a text is needed, not (.+)', '{0}: precisa ser um texto, não {1}'),
+    (r'(.+): (.+) is not between (.+) and (.+)', '{0}: {1} não está entre {2} e {3}'),
+    (r'(.+): (.+) is not one of (.+)', '{0}: {1} não é um destes: {2}'),
+    (r'(.+): (.+) is not a known (?:attack|healing|auto) spell\. Did you mean (.+)\?', '{0}: a magia {1} não é conhecida aqui. Seria {2}?'),
+    (r'(.+): (.+) is not a known (?:attack|healing|auto) spell', '{0}: a magia {1} não é conhecida aqui'),
+    (r'(.+): this player does not use this spell', '{0}: este jogador não usa esta magia'),
+    (r'(.+): (\d+) wanted, but the map has only (\d+) tiles marked with \*', '{0}: são pedidos {1}, mas o mapa só tem {2} lugares marcados com *'),
+    (r'(.+): unknown name\. Did you mean (.+?)\? Known here: (.+)', '{0}: nome desconhecido. Seria {1}? Aqui existem: {2}'),
+    (r'(.+): unknown name\. Known here: (.+)', '{0}: nome desconhecido. Aqui existem: {1}'),
+    # a recorded hunt
+    (r'leader', 'líder'),
+    (r'usually (\d+) tiles from (.+) \(n = (\d+)\)', 'normalmente a {0} sqm de {1}, n = {2}'),
+    (r'never seen together with the leader', 'nunca visto junto com o líder'),
+    (r'(.+): line (\d+) is not a record of tibia-vod-reader', '{0}: a linha {1} não é do tibia-vod-reader. Este arquivo é uma leitura?'),
+    (r'the reading has no pictures .+', 'a leitura não tem imagens (registros do tipo frame)'),
+    (r'the reading does not know the own character .+', 'a leitura não diz qual é o personagem que gravou o vídeo'),
+    (r'the reading has no own place: .+', 'a leitura não tem a posição do personagem: nem no mapa, nem pelo movimento da imagem. Leia o vídeo de novo com os arquivos de mapa do seu cliente'),
+    (r'no full lap was found: .+', 'nenhuma volta completa foi encontrada: o líder precisa voltar ao mesmo lugar de box, com as paradas no caminho. Use um trecho mais longo do vídeo'),
+    (r'no route was found\. .+', 'nenhuma rota foi encontrada: ninguém volta ao mesmo lugar com as paradas no caminho, e não há dois lugares de box diferentes, um depois do outro. '
+                                 'O líder precisa ficar parado por 4 s ou mais com 3 ou mais monstros perto. Use um trecho mais longo do vídeo'),
+    (r'no lap was found: .+', 'nenhuma volta foi encontrada: ninguém volta ao mesmo lugar na mesma direção. Use um trecho mais longo do vídeo'),
+    (r'only (\d+) box place belongs to the usual lap; .+', 'só {0} lugar de box faz parte da volta normal; o simulador precisa de dois ou mais'),
+    (r'nobody was seen walking (.+) \(box places, .+', 'ninguém foi visto andando {0} (lugares de box, x,y a partir do canto do mapa), então o mapa não tem este caminho. Use um trecho mais longo do vídeo'),
+    (r'(.+): there are no pictures .+', '{0}: não há imagens (registros do tipo frame)'),
+    (r'(.+): the own mana was not read', '{0}: a mana do personagem não foi lida'),
+    (r'no monsters were read', 'nenhum monstro foi lido'),
+    (r'the own character of the video cannot be left out', 'o personagem que gravou o vídeo não pode ficar de fora'),
+    (r'the leader cannot be left out', 'o líder não pode ficar de fora'),
+    # supplies
+    (r'(.+) must be ITEM=NUMBER', '{0}: escreva ITEM=NÚMERO, por exemplo mana potion=600'),
+    (r'--[\w-]+ (.+): the number must be 0 or more', '{0}: o número precisa ser 0 ou mais'),
+    (r'(.+) is not an item of these laps\. There are: (.+)', '{0} não é um item destas voltas. Existem: {1}'),
+    (r'(.+) fits more than one item\. There are: (.+)', '{0} serve para mais de um item. Existem: {1}'),
+    (r'(.+): the first line must name the columns (.+) \((.+) is not there\)', '{0}: a primeira linha precisa ter os nomes das colunas {1} (falta {2})'),
+    (r'(.+): line (\d+): (.+) is not a number', '{0}: linha {1}: {2} não é um número'),
+    (r'there are no laps with a use', 'não há nenhuma volta com um item usado'),
+    (r'(.+): no use of an item was read.*', '{0}: nenhum uso de item foi lido'),
+    (r'(.+): no lap was found, .+', '{0}: nenhuma volta foi encontrada. Em “Mais opções”, escreva --every 10 para usar pedaços de 10 minutos'),
+    (r'unrecognized arguments: (.+)', 'opções desconhecidas: {0}'),
+)]
+
+
+def language() -> str:
+    """Language of the system: ``pt`` or ``en``."""
+    try:
+        n = (locale.getlocale()[0] or os.environ.get('LANG') or '').lower()
+    except ValueError:
+        n = ''
+    return 'pt' if n.startswith(('pt', 'portug')) else 'en'

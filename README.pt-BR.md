@@ -10,7 +10,7 @@ Dá para parar em qualquer instante, seguir o jogador, ver o lugar inteiro e esc
 Os dados vêm do [tibia-vod-reader](https://github.com/wmarcelod/tibia-vod-reader), que lê um vídeo. Este programa não mexe no jogo, na
 memória dele, no mouse nem no teclado, e não tem imagens nem arquivos do jogo.
 
-**Esta primeira versão só reproduz.** O próximo passo é mudar algo na hunt e simular o resultado, no mesmo tabuleiro.
+Também simula a hunt com mudanças e diz quais poderiam melhorar o resultado.
 
 ## Instalar
 
@@ -39,6 +39,36 @@ faz uma página com uma hunt inventada. A página é um arquivo só e funciona s
 | `--minimapa PASTA` | pasta do minimapa de outro cliente |
 | `--sem-minimapa` | não usa o minimapa |
 | `--json ARQUIVO` | grava também o replay, para o botão que abre arquivos |
+
+## Simular mudanças
+
+```
+hunt-sim ideas minha_hunt.tables -o ideias.html
+```
+
+Este comando faz uma simulação a partir da hunt gravada (mapa, rota, monstros, hábitos de cada jogador), muda uma coisa por vez, joga cada
+mudança a partir de vários começos e lista o que deu mais mortes por hora. A lista pronta tem cerca de 40 hipóteses: tempo de reação, mira,
+número de monstros para usar magia de área, ordem das magias, distância do líder, quando o líder sai, rota, equipamento. As melhores são
+jogadas de novo em outros começos e com outros palpites sobre o que o vídeo não mostra (tempo para o monstro voltar, vida dele). Leva alguns
+minutos.
+
+A página mostra a hunt gravada, a simulada e as melhores hipóteses no mesmo tabuleiro e no mesmo instante: escolha nos botões do topo.
+
+| Você quer | Comando |
+|---|---|
+| só a hunt gravada e uma simulada | `hunt-sim reproduce minha_hunt.tables --from 12:30 --minutes 5` |
+| ver uma mudança | acrescente `--set players.druid.follow.distance=3` |
+| testar hipóteses suas | `hunt-sim ideas minha_hunt.tables --idea "druid mais perto: players.druid.follow.distance=3"` |
+| um arquivo de cenário para editar | `hunt-sim from-reading minha_hunt.tables --fit` |
+| saber se a simulação parece a sua hunt | `hunt-sim check minha_hunt.tables` |
+| uma janela para tudo isso, menos o `ideas` | `hunt-sim gui` |
+
+Mais (em inglês): [valores do cenário](docs/motor/SCENARIOS.md), [a partir de um vídeo](docs/motor/FROM-VIDEO.md),
+[exemplos](docs/motor/EXPERIMENTS.md).
+
+**Isto ajuda a escolher o que testar no jogo; não prova o ganho.** A página tem uma tabela com os valores da hunt gravada e da simulada: se
+estiverem longe, não confie na lista. De 39 valores conferidos contra hunts gravadas, 21 batem ([validação](docs/motor/VALIDATION.md)). A
+medida é mortes por hora, não experiência nem lucro.
 
 ## Qualquer lugar, qualquer jogador
 

@@ -1,0 +1,63 @@
+{
+"help": ["Words, group, cooldown and mana: official spell library (tibia.com), read in December 2026. group_s is 2 for attack spells when not given, 1 for healing.",
+         "damage: mean damage per monster hit. source 'measured': three recorded party hunts, characters of level 1200-1500, critical hits included, capped by the health that the monster had left, so a low estimate. source 'assumed': a round number without a measurement.",
+         "The mean already contains the resistances of the recorded monsters, so the factors of a species are relative to an average monster (1 = average).",
+         "heal: mean healing. spread: the value is uniform in mean * (1 - spread .. 1 + spread).",
+         "shape: our own drawings. The official library does not publish shapes. wave: widths of the rows in front of the caster, beside = tiles on each side of him. How many monsters they reach is checked against the recordings, see docs/VALIDATION.md.",
+         "Areas of the monk: the number of tiles or targets is from tibiamonk.com (read in December 2026), how they lie is our guess."],
+"shapes": {
+  "one":         {"kind": "circle", "r2": 0},
+  "ring-8":      {"kind": "circle", "r2": 2, "hole": true},
+  "circle-21":   {"kind": "circle", "r2": 5},
+  "circle-37":   {"kind": "circle", "r2": 10},
+  "circle-97":   {"kind": "circle", "r2": 32},
+  "front-6":     {"kind": "wave", "widths": [3, 3]},
+  "front-9":     {"kind": "wave", "widths": [3, 3, 3]},
+  "front-14":    {"kind": "wave", "widths": [5, 5], "beside": 2},
+  "front-15":    {"kind": "wave", "widths": [5, 5, 3], "beside": 1},
+  "wave-narrow": {"kind": "wave", "widths": [1, 1, 1, 3, 3, 3, 3, 3]},
+  "wave-short":  {"kind": "wave", "widths": [1, 3, 3, 5, 5]},
+  "wave-long":   {"kind": "wave", "widths": [1, 3, 3, 5, 5, 5]},
+  "beam-3":      {"kind": "wave", "widths": [3, 3, 3, 3, 3, 3, 3, 3]},
+  "chain-6":     {"kind": "chain", "count": 6, "jump": 2},
+  "chain-7":     {"kind": "chain", "count": 7, "jump": 3}
+},
+"spells": {
+  "exevo mas san":       {"name": "Divine Caldera", "vocation": "paladin", "cooldown_s": 4, "mana": 160, "type": "holy", "shape": "circle-37", "aim": "self", "damage": 1100, "spread": 0.3, "source": "measured"},
+  "exori dir moe":       {"name": "Ethereal Barrage", "vocation": "paladin", "cooldown_s": 4, "mana": 135, "type": "physical", "shape": "circle-21", "aim": "best", "range": 7, "damage": 1180, "spread": 0.3, "source": "measured"},
+  "exori dir san":       {"name": "Divine Barrage", "vocation": "paladin", "cooldown_s": 4, "mana": 175, "type": "holy", "shape": "circle-21", "aim": "best", "range": 7, "damage": 990, "spread": 0.3, "source": "measured"},
+  "exevo tempo mas san": {"name": "Divine Grenade", "vocation": "paladin", "cooldown_s": 26, "mana": 160, "type": "holy", "shape": "circle-21", "aim": "best", "range": 7, "delay_s": 3.0, "damage": 1500, "spread": 0.4, "source": "assumed", "note": "explodes 3 s after the cast; area, range and delay agree with tibiamonk.com; the damage could not be counted in the recordings"},
+  "auto paladin":        {"name": "Basic attack with area ammunition", "vocation": "paladin", "group": "auto", "type": "physical", "shape": "circle-21", "aim": "target", "range": 7, "damage": 990, "spread": 0.4, "source": "measured"},
+
+  "exori gran":          {"name": "Fierce Berserk", "vocation": "knight", "cooldown_s": 6, "mana": 360, "type": "physical", "shape": "ring-8", "aim": "self", "damage": 1450, "spread": 0.3, "source": "measured"},
+  "exori mas":           {"name": "Groundshaker", "vocation": "knight", "cooldown_s": 8, "mana": 200, "type": "physical", "shape": "circle-37", "aim": "self", "damage": 790, "spread": 0.3, "source": "measured"},
+  "exori min":           {"name": "Front Sweep", "vocation": "knight", "cooldown_s": 6, "mana": 200, "type": "physical", "shape": "front-6", "aim": "direction", "damage": 1410, "spread": 0.3, "source": "measured"},
+  "exori amp kor":       {"name": "Executioner's Throw", "vocation": "knight", "cooldown_s": 18, "mana": 225, "type": "physical", "shape": "chain-6", "aim": "target", "range": 5, "damage": 1720, "spread": 0.3, "source": "measured"},
+  "auto knight":         {"name": "Basic attack", "vocation": "knight", "group": "auto", "type": "physical", "shape": "one", "aim": "target", "range": 1, "damage": 900, "spread": 0.4, "source": "assumed"},
+
+  "exevo fur tera":      {"name": "Forked Thorns", "vocation": "druid", "cooldown_s": 6, "mana": 180, "type": "earth", "shape": "chain-7", "aim": "target", "range": 7, "damage": 1180, "spread": 0.3, "source": "measured"},
+  "exevo tera hur":      {"name": "Terra Wave", "vocation": "druid", "cooldown_s": 4, "mana": 170, "type": "earth", "shape": "wave-short", "aim": "direction", "damage": 1360, "spread": 0.3, "source": "measured"},
+
+  "exevo gran flam hur": {"name": "Great Fire Wave", "vocation": "sorcerer", "cooldown_s": 4, "mana": 120, "type": "fire", "shape": "wave-long", "aim": "direction", "damage": 1340, "spread": 0.3, "source": "measured"},
+  "exevo mort ora":      {"name": "Death Echo", "vocation": "sorcerer", "cooldown_s": 6, "mana": 150, "type": "death", "shape": "circle-21", "aim": "best", "range": 7, "damage": 1080, "spread": 0.3, "source": "measured"},
+  "exevo max mort":      {"name": "Great Death Beam", "vocation": "sorcerer", "cooldown_s": 6, "mana": 140, "type": "death", "shape": "beam-3", "aim": "direction", "second_group": "great beams", "second_group_s": 6, "damage": 1630, "spread": 0.3, "source": "measured"},
+  "exevo gran vis lux":  {"name": "Great Energy Beam", "vocation": "sorcerer", "cooldown_s": 6, "mana": 110, "type": "energy", "shape": "beam-3", "aim": "direction", "second_group": "great beams", "second_group_s": 6, "damage": 1810, "spread": 0.3, "source": "measured"},
+  "exevo gran mas flam": {"name": "Hell's Core", "vocation": "sorcerer", "cooldown_s": 40, "group_s": 4, "mana": 1100, "type": "fire", "shape": "circle-97", "aim": "self", "damage": 2560, "spread": 0.3, "source": "measured", "note": "group_s 4 comes from fan tools, not checked on the official page"},
+
+  "exori gran mas nia":  {"name": "Spiritual Outburst", "vocation": "monk", "cooldown_s": 24, "mana": 425, "type": "physical", "shape": "front-15", "aim": "direction", "damage": 2700, "spread": 0.4, "source": "measured", "note": "in the game it goes on to one more target; needs charges in the game; the simulator has no charges, so set a cooldown that fits"},
+  "exori mas nia":       {"name": "Sweeping Takedown", "vocation": "monk", "cooldown_s": 8, "mana": 195, "type": "physical", "shape": "front-14", "aim": "direction", "damage": 2370, "spread": 0.4, "source": "measured", "note": "needs charges in the game; the simulator has no charges, so set a cooldown that fits"},
+  "exori gran mas pug":  {"name": "Greater Flurry of Blows", "vocation": "monk", "cooldown_s": 16, "mana": 300, "type": "physical", "shape": "front-14", "aim": "direction", "damage": 1140, "spread": 0.3, "source": "measured"},
+  "exori mas amp pug":   {"name": "Thousand Fist Blows", "vocation": "monk", "cooldown_s": 8, "mana": 150, "type": "physical", "shape": "circle-21", "aim": "best", "range": 7, "damage": 980, "spread": 0.3, "source": "measured", "note": "the target and the area around it; size and range are guesses"},
+  "exori mas pug":       {"name": "Flurry of Blows", "vocation": "monk", "cooldown_s": 4, "mana": 110, "type": "physical", "shape": "front-9", "aim": "direction", "damage": 880, "spread": 0.3, "source": "measured"},
+  "exori med pug":       {"name": "Chained Penance", "vocation": "monk", "cooldown_s": 4, "mana": 180, "type": "physical", "shape": "chain-6", "aim": "target", "range": 5, "damage": 950, "spread": 0.3, "source": "measured", "note": "5 targets, and one more for characters with the upgrade"},
+  "auto monk":           {"name": "Basic attack", "vocation": "monk", "group": "auto", "type": "physical", "shape": "one", "aim": "target", "range": 1, "damage": 900, "spread": 0.4, "source": "assumed"},
+
+  "exura gran san":      {"name": "Salvation", "vocation": "paladin", "group": "healing", "cooldown_s": 1, "mana": 210, "heal": 1300, "spread": 0.15, "source": "measured"},
+  "exura med ico":       {"name": "Fair Wound Cleansing", "vocation": "knight", "group": "healing", "cooldown_s": 2, "group_s": 2, "mana": 135, "heal": 1200, "spread": 0.2, "source": "assumed"},
+  "exura sio":           {"name": "Heal Friend", "vocation": "druid", "group": "healing", "cooldown_s": 1, "mana": 120, "range": 7, "heal": 1600, "spread": 0.2, "source": "assumed"},
+  "exura gran mas res":  {"name": "Mass Healing", "vocation": "druid", "group": "healing", "cooldown_s": 2, "mana": 150, "shape": "circle-37", "heal": 900, "spread": 0.2, "source": "assumed"},
+  "exura vita":          {"name": "Ultimate Healing", "vocation": "druid, sorcerer", "group": "healing", "cooldown_s": 1, "mana": 160, "heal": 1400, "spread": 0.2, "source": "assumed"},
+  "exura max vita":      {"name": "Restoration", "vocation": "druid, sorcerer", "group": "healing", "cooldown_s": 6, "mana": 260, "heal": 2400, "spread": 0.2, "source": "assumed"},
+  "exura gran tio":      {"name": "Spirit Mend", "vocation": "monk", "group": "healing", "cooldown_s": 1, "mana": 210, "heal": 1200, "spread": 0.2, "source": "assumed"}
+}
+}
