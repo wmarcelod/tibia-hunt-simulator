@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tibia-hunt-simulator"
-version = "0.2.0"
+version = "0.3.0"
 description = "Plays a recorded Tibia hunt as a 2D board, simulates it with changes, and lists what could improve it"
 readme = "README.md"
 license = { text = "MIT" }

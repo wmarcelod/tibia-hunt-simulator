@@ -81,9 +81,10 @@ Documentation: [scenario values](docs/motor/SCENARIOS.md), [scenario from a vide
 
 ## Limits
 
-- The simulation is an estimate. 21 of 39 values agree with recorded hunts ([validation](docs/motor/VALIDATION.md)). When the recorded and
+- The simulation is an estimate. 19 of 39 values agree with recorded hunts ([validation](docs/motor/VALIDATION.md)). When the recorded and
   simulated values of your hunt are far apart, the list is not reliable.
 - The measure is kills per hour, not experience or profit.
+- The simulated health falls too often. Lowest health, deaths and potions are not reliable.
 - A creature outside the screen, or that was not read, is not on the board.
 - Areas are drawn for spells around the caster, and in front of the caster when the direction was read. Areas around a target are not drawn.
 - Creatures have no identity between two pictures, so they jump from tile to tile.

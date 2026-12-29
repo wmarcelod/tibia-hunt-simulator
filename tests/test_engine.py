@@ -12,6 +12,7 @@ import pytest
 from tibia_hunt_sim import engine, metrics
 from tibia_hunt_sim.engine import Run, run
 from tibia_hunt_sim.scenario import check, load, with_changes
+from tibia_hunt_sim.spells import spells
 from tibia_hunt_sim.validate import targets
 
 PARTY = load('party-circuit')
@@ -267,6 +268,17 @@ def test_weakest_is_the_weakest_in_reach():
         C = nursed(ward(party(spell), {'knight': (4, 5, 60), 'druid': (5, 5, 100), 'monk': (monk, 5, 40)}))
         assert len(C) > 20 and {q for _, _, q in C} == {healed}, (spell, monk)
     assert not nursed(ward(party('exura gran mas res'), {'knight': (4, 5, 95), 'druid': (5, 5, 100), 'monk': (9, 5, 40)})), 'nobody in the circle needs it'
+
+
+def test_a_friend_heal_also_heals_the_caster_and_one_more():
+    """exura sio: the target, the caster, and the one who misses most of the others; never somebody out of reach."""
+    spell = spells()['exura sio']
+    r = ward({'knight': {'hp': 1e5}, 'druid': {'hp': 1e5}, 'monk': {'hp': 1e5}, 'paladin': {'hp': 1e5}},
+             {'knight': (4, 5, 50), 'druid': (5, 5, 90), 'monk': (6, 5, 60), 'paladin': (20, 5, 10)})
+    P = r.by_name
+    r.heal(P['druid'], spell, P['knight'])
+    got = {n: p.hp - h for (n, p), h in zip(P.items(), (5e4, 9e4, 6e4, 1e4))}
+    assert abs(got['knight'] / spell.heal - 1) <= spell.spread and got['druid'] == spell.heal_self > 0 and got['monk'] == spell.heal_other > 0 and got['paladin'] == 0
 
 
 @pytest.mark.parametrize('beat', [1.2, 5, 10])

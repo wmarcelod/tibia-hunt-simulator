@@ -115,7 +115,32 @@ of these hunts. The scenario multiplies all values with the fitted `damage_facto
 exevo tempo mas san (delayed ground spell) has an assumed 1500 in `spells.json`: its damage comes 3 seconds after the words, and only 24 of 510 casts could be
 matched. Example 4 in [EXPERIMENTS.md](EXPERIMENTS.md) repeats a comparison with 2,100.
 
-exura gran san is measured, about 1300. All other heals, the potions, life and mana of the players, `taken` and `leech` are assumed.
+## Heals and damage taken
+
+Measured in the logs of four recorded party hunts of 1 to 2 hours (same party and place). Two of them gave the values, the other two were only compared with the result.
+
+| spell | `heal` | note |
+|---|---|---|
+| exura sio | 2,600 | 640 for the druid (`heal_self`), and in 7 of 10 casts about 720 for one more member at any distance (`heal_other`) |
+| exura med ico | 1,700 | |
+| exura gran san | 1,300 | |
+| exura gran mas res | 2,000 | |
+| exura tio sio | 1,600 | 330 for the monk |
+| exura mas nia | 2,800 | 935 for the monk |
+| exura gran tio | 1,030 | |
+| exura vita, exura max vita | 1,700, 2,300 | less exact: the usual heal of the two hunts is 1,500 and 1,000 |
+| attack spells of the monk | | 290 to 300, or 780, for the monk and about 290 for one more member |
+
+* `heal` is the upper quarter of the heals: the log shows only the health that was missing.
+* Area attacks of a species: 330 to 410 in 55 % of the turns (version 0.2.0: 800 to 1,000 in 12 %). In the logs the hits on the four members who are not the knight
+  have a mean of 700 to 860.
+* `taken`: from the damage that each member took per hour.
+* `leech.life`, 18 to 45 %: from the heals without a caster. The log does not tell potions, regeneration and leech apart.
+* Assumed: potions and when they are used, the limits of the mass heals, full health of all but the druid. Hits, heals and health bars of the same moments give a full
+  health near the assumed values, within a quarter.
+
+`monsters.json` has health and experience of 10 species from public fan pages. In four hunts with a log, the damage of the Party Hunt panel divided by the mean health
+gives 2 to 10 % more kills than the log.
 
 ## Spells
 
@@ -137,7 +162,7 @@ exura gran san is measured, about 1300. All other heals, the potions, life and m
 | diagonal step: monster 3 x, player 2 x | sources do not agree | `map.diagonal` |
 | respawn 90 s | assumed | only known to be shorter than 184 s, the shortest recorded absence. New monsters against the mean of the place: +0.2 ± 0.2 after 190 to 200 s (n = 64 visits), 0.0 ± 0.1 after 200 to 225 s (n = 348) |
 | `target_change` 0.05 per second | assumed | sources go from 0.025 to 0.6 |
-| `damage` 1.9, factor for all hits and areas of the monsters | fitted | set on seeds 1 to 8 so that as many of the druid's heals find the knight with 95 % health or more as recorded: 33 % for 34 % (82 % with factor 1). It also makes up for the assumed health, protection and heals of the players. Damage taken, low health and potions were not compared. `from-reading` uses 1 when no player of the video heals another one |
+| `damage` 1.9, factor for all hits and areas of the monsters | fitted | set on seeds 1 to 8 so that as many of the druid's heals find the knight with 95 % health or more as recorded: 33 % for 34 % (82 % with factor 1 in version 0.2.0). It also makes up for the assumed health and protection of the players. Damage taken: [VALIDATION.md](VALIDATION.md#damage-taken). `from-reading` uses 1 when no player of the video heals another one |
 
 ## Formulas
 

@@ -38,12 +38,12 @@ Both give the same scenario. Unknown records and fields are ignored, values may 
 | option | meaning |
 |---|---|
 | `-o` | scenario file (default `my-hunt.json`); the map is written beside it as `.txt` |
-| `--fit` | also fit the number of monsters and how early the leader leaves a box. Recommended |
+| `--fit` | also fit the number of monsters, how early the leader leaves a box, and kills and damage taken when the hunt has them ([below](#kills-and-damage-taken)). Recommended |
 | `--screen druid-1` | main screen of a folder with more than one |
 | `--leader NAME` | the player who walks in front (default: the knight, or the one who gets most of the heals) |
 | `--role "Some Knight=knight"` | vocation of a player; `none` leaves him out |
-| `--health SPECIES=NUMBER` | health of a monster; the damage of the party is then set and not the health |
-| `--xp SPECIES=NUMBER` | experience of a monster (default 0) |
+| `--health SPECIES=NUMBER` | health of a monster; the damage of the party is then set and not the health. 10 species are in `src/tibia_hunt_sim/data/monsters.json` |
+| `--xp SPECIES=NUMBER` | experience of a monster (default: `monsters.json`, else 0) |
 | `--miss` | share of the monsters that the reader did not find (default 0.3) |
 
 `reproduce` and `check` fit by default; `--no-fit` switches it off. All options: `hunt-sim from-reading --help`.
@@ -61,20 +61,20 @@ Measured in the video
   full laps: 15, 9 of them with exactly this order of stops; 6 stops at other places
   ...
 Set by runs of the simulator (14 runs of 10 min), not seen in the video
-  health of the monsters: 9,000 for each, so that the damage of the party kills the new monsters of the video
+  health of the monsters: 9,200 for each, so that the damage of the party kills the new monsters of the video
   damage_factor: 1.05 (default)
-  monsters.points: 54, so that a box and a lap have as many as in the video
-  leader.leave.rate: 0.33 (default 1), so that a box lasts as long as in the video
+  monsters.points: 52, so that a box and a lap have as many as in the video
+  leader.leave.rate: 0.32 (default 1), so that a box lasts as long as in the video
   ...
 Video and simulation, both measured in the same way (3 runs of 10 min, seeds 101 to 103, 30 % of the monsters hidden as a reader misses them)
 value             video    n        simulated  difference      fitted  what
-lap_s               116   15      108 +- 6.41        -6 %          no  seconds of a lap (median)
-boxes_per_lap      7.44  116    7.56 +- 0.431        +2 %          no  stops of 4 s or more with 3 or more monsters near
-box_s              10.0  115     9.3 +- 0.639        -7 %  leave.rate  mean seconds of such a stop
-box_monsters       5.27  116    5.63 +- 0.395        +7 %      points  most monsters within 3 tiles that were read at one time, mean
-monsters_per_lap   42.6  664     42.5 +- 3.47        -0 %      points  new monsters per lap, seen for 3 s or more
-deaths_per_lap     31.9  497     31.2 +- 4.31           -    no check  monsters that disappeared with 35 % health or less, per lap: in a video a lower limit
-attack_s           2.35  774  2.41 +- 0.00848        +2 %          no  time between two attack spells of the own character (median)
+lap_s               116   15      109 +- 7.26        -6 %          no  seconds of a lap (median)
+boxes_per_lap      7.44  116   7.18 +- 0.0467        -4 %          no  stops of 4 s or more with 3 or more monsters near
+box_s              10.0  115    9.63 +- 0.823        -4 %  leave.rate  mean seconds of such a stop
+box_monsters       5.27  116     5.43 +- 0.27        +3 %      points  most monsters within 3 tiles that were read at one time, mean
+monsters_per_lap   42.6  664     41.1 +- 2.71        -4 %      points  new monsters per lap, seen for 3 s or more
+deaths_per_lap     31.9  497     28.5 +- 1.73           -    no check  monsters that disappeared with 35 % health or less, per lap: in a video a lower limit
+attack_s           2.35  774  2.41 +- 0.00837        +2 %          no  time between two attack spells of the own character (median)
 ```
 
 `+-` is the standard deviation of the runs. Only health divided by damage has a meaning: both can be wrong by the same factor. The map is a text file and can be
@@ -137,12 +137,24 @@ this synthetic hunt, the best case, 4 of 15 values that were not fitted are insi
 
 | from the video | set by runs of the simulator | default of `party-circuit` |
 |---|---|---|
-| floor, order and place of the boxes, kinds of monsters and their shares, where they appear | health of the monsters, or the damage with `--health` | damage, areas and habits of the others, their spells |
+| floor, order and place of the boxes, kinds of monsters and their shares, where they appear | health of the monsters, or the damage when the health is known | damage, areas and habits of the others, their spells |
 | who leads, distances to him, how late each one follows | number of monsters, more exact with `--fit` | speed, hits and areas of the monsters, respawn time (at most two thirds of a lap) |
-| own attack order, own cooldowns, pause between attacks, rhythm of the heals | with `--fit`: how early the leader leaves a box | when the leader waits; XP is 0 without `--xp` |
+| own attack order, own cooldowns, pause between attacks, rhythm of the heals | with `--fit`: how early the leader leaves a box | when the leader waits; XP of species that are not in `monsters.json` |
 
-The monsters hit 1.9 times as hard as in the table of `party-circuit`, a factor fitted to one party with a healer, or 1 time when no player of the video heals
-another one. Damage taken, lowest health and potions were not compared with anything. For questions about them set `melee`, `areas` and the heals first.
+Monsters that did not walk in the video are left out.
+
+### Kills and damage taken
+
+With `--fit`, and only when the hunt has the data:
+
+| value | from the log of the game | without a log |
+|---|---|---|
+| kills per hour | kills | damage of the Party Hunt panel / health of the monsters, when it is known for 90 % of them. In four hunts with both: 2 to 10 % more than the log |
+| damage taken | of each member | healing of the panel / 0.86, for the party. In the same four hunts: 0.84 to 0.88 |
+| damage share of each member | damage | damage of the panel |
+
+Without these data the monsters hit 1.9 times as hard as in the table of `party-circuit`, a factor fitted to one party with a healer, or 1 time when no player of the
+video heals another one. Lowest health, deaths and potions are not reliable in any case ([Recorded hunts](#recorded-hunts)).
 
 ## Accuracy
 
@@ -175,9 +187,26 @@ reader. The scenario made from each one with `--fit` was compared with its origi
 
 ### Recorded hunts
 
+Version 0.3.0, six hunts: `from-reading --fit` on the whole hunt, then the scenario with other seeds against the same hunt. Kills and damage taken are fitted, so these
+two columns show that the fit works and not how well another hunt is predicted. Hunts A and B gave the heals and the size of the hits.
+
+| hunt | source | kills per hour, recorded and simulated | damage taken per hour, million | knight below 70 % health, % of the time | druid below 70 % |
+|---|---|---|---|---|---|
+| A | log | 2,058, 2,192 (+7 %) | 22.1, 22.9 (+3 %) | 11, 17 | 11, 12 |
+| B | log | 2,065, 2,092 (+1 %) | 22.5, 22.9 (+2 %) | 9, 23 | 11, 14 |
+| C | log | 1,895, 1,959 (+3 %) | 19.9, 20.6 (+3 %) | 9, 13 | 12, 13 |
+| D | log | 2,107, 2,194 (+4 %) | 24.3, 23.6 (-3 %) | 13, 21 | 12, 17 |
+| E | panel | 2,146, 2,260 (+5 %) | 23.4, 23.3 (-1 %) | 12, 22 | 12, 13 |
+| F | panel | 1,947, 1,933 (-1 %) | 22.5, 22.4 (-1 %) | 4, 22 | 9, 15 |
+
+* Hunts with a log: damage share of each member within 1 point, damage taken of each member within 7 %.
+* The health falls too often. A player reaches zero 32 to 60 times per hour (all five together), in the recordings never.
+
+#### Earlier version, 25 hunts
+
 `check` with 25 recorded party hunts of 10 minutes to 2 hours that have the place on the map (3 runs, 27 to 81 s for each check). 23 could be compared: one is too
 short, and in one the leader is never in the picture. n counts hunts, or members of all hunts together. Measured with an earlier version, whose monsters did about
-half of the damage and which read the attack order in another way, so the lines about health and damage taken do not hold for this version.
+half of the damage and which read the attack order in another way, so the lines about kills, damage share, health and damage taken do not hold for this version.
 
 | difference from the second half | n | half of them within | mean | all | inside the range of the hunt's own parts |
 |---|---|---|---|---|---|
@@ -197,6 +226,6 @@ half of the damage and which read the attack order in another way, so the lines 
 
 * Stops per lap: +12 % on average with 7 laps or more in the first half (18 hunts), +75 % with 3 or 4 laps (5 hunts).
 * Results are also worse when the notes say that the leader is seldom in the picture.
-* Kills per hour are too high: a monster that the reader loses for a long time counts twice.
+* Kills per hour are too high: a monster that the reader loses for a long time counts twice. Still so for a hunt without a log and without a panel.
 
 When a value that was not fitted is far off in your own report, do not use the scenario for questions about it.

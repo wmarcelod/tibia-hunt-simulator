@@ -182,6 +182,9 @@ SHOWN = {'lap_s': 'volta, s', 'boxes_per_lap': 'boxes por volta', 'box_s': 'temp
          'monsters_per_h': 'monstros por hora', 'attack_s': 'entre dois ataques de quem gravou, s'}
 
 
+TRUE = {'kills_per_h': ('kills_per_h', 'mortes por hora'), 'taken_per_h': ('damage_taken_per_h', 'dano recebido por hora, milhões')}
+
+
 def trust(s: dict, report: dict, j: int = 2) -> list[list]:
     """[what, recorded, simulated, difference in %] of the hunt of today: how far the simulation is from the video."""
     if not report.get('simulated'):                                  # a scenario made before: from-reading did not play it now
@@ -190,8 +193,15 @@ def trust(s: dict, report: dict, j: int = 2) -> list[list]:
         _must_work('the hunt of today', R)
         Q = [r['metrics'] for r in R.values()]
         report['simulated'] = {k: (sum(q[k] for q in Q) / len(Q) if all(k in q for q in Q) else None, None) for k in SHOWN}
-    out = []
+        report['simulated_true'] = {k: sum(q[f'true.{k}'] for q in Q) / len(Q) for k, _ in TRUE.values()}
+    out, H = [], report.get('truth', {})
+    for k, (name, t) in TRUE.items():
+        if H.get(k):
+            a, b, by = H[k], report['simulated_true'][name], 1e6 if k == 'taken_per_h' else 1
+            out.append([t, round(a / by, 1), round(b / by, 1), round(100 * (b / a - 1))])
     for k, t in SHOWN.items():
+        if 'kills_per_h' in H and k.startswith('monsters_per'):      # a reader counts a monster again that it lost
+            continue
         a, b = report['reading'].get(k, (None, 0))[0], (report.get('simulated') or {}).get(k, (None, None))[0]
         if a and b is not None:
             out.append([t, round(a, 1), round(b, 1), round(100 * (b / a - 1))])

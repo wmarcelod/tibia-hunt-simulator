@@ -13,13 +13,13 @@
 "species": {
   "help": "Invented monsters with round values. melee and areas[].damage are means before the factor taken of a player. An area attack is rolled once per turn_s. factors: damage factor per type, relative to the average monster of the recorded hunts (1 = average).",
   "Cinder Husk":   {"share": 1, "hp": 26000, "xp": 19000, "speed": 215, "melee": 700, "melee_spread": 0.6, "turn_s": 2.0,
-                    "areas": [{"shape": "circle-37", "aim": "self", "chance": 0.12, "damage": 900}], "factors": {"fire": 0.9, "holy": 1.1, "death": 1.1}},
+                    "areas": [{"shape": "circle-37", "aim": "self", "chance": 0.55, "damage": 370}], "factors": {"fire": 0.9, "holy": 1.1, "death": 1.1}},
   "Moss Crawler":  {"share": 1, "hp": 29000, "xp": 21500, "speed": 205, "melee": 700, "melee_spread": 0.6, "turn_s": 2.0,
-                    "areas": [{"shape": "circle-21", "aim": "target", "chance": 0.12, "damage": 800}], "factors": {"earth": 0.9, "fire": 1.1}},
+                    "areas": [{"shape": "circle-21", "aim": "target", "chance": 0.55, "damage": 330}], "factors": {"earth": 0.9, "fire": 1.1}},
   "Vault Weaver":  {"share": 1, "hp": 31000, "xp": 22500, "speed": 195, "melee": 700, "melee_spread": 0.6, "turn_s": 2.0,
-                    "areas": [{"shape": "wave-narrow", "aim": "direction", "chance": 0.12, "damage": 1000}], "factors": {"holy": 0.9, "earth": 1.1, "energy": 1.1}},
+                    "areas": [{"shape": "wave-narrow", "aim": "direction", "chance": 0.55, "damage": 410}], "factors": {"holy": 0.9, "earth": 1.1, "energy": 1.1}},
   "Pale Burrower": {"share": 1, "hp": 34000, "xp": 25000, "speed": 210, "melee": 750, "melee_spread": 0.6, "turn_s": 2.0,
-                    "areas": [{"shape": "circle-37", "aim": "self", "chance": 0.12, "damage": 900}], "factors": {"physical": 1.0, "death": 0.9, "energy": 0.9}}
+                    "areas": [{"shape": "circle-37", "aim": "self", "chance": 0.55, "damage": 370}], "factors": {"physical": 1.0, "death": 0.9, "energy": 0.9}}
 },
 
 "monsters": {
@@ -46,41 +46,41 @@
 "players": {
   "help": "taken: part of a hit that gets through (armour, resistances). damage: factor for this player. step_ms: time of one straight step, measured on fast characters and rounded. delay: from the moment when an attack spell can be cast to the cast, log-normal with this median and spread; heal_delay: the same for heals and potions. attack: the first spell that is ready, allowed (when: always, new_box, old_box, walking, never) and reaches min_targets monsters is cast; aim: self, best, target, leader, direction (default: from the spell). auto: basic attack, its clock restarts with every attack spell. cooldowns: own values instead of data/spells.json; here the public values with upgrades that fit the recordings, see docs/DATA.md. heal: who is self, leader, weakest or a player; below: health in %; every_s: fixed rhythm. leech: % of the damage. follow: wished distance to the leader in a box and on the way, share of the boxes in which he stands one tile nearer or farther, weights for distance, a straight line and monsters beside the tile, seconds that he stays after the leader left. hp, mana, taken, leech and potions are round assumptions.",
   "knight": {
-    "vocation": "knight", "hp": 25000, "mana": 8000, "taken": 0.45, "damage": 1.0, "step_ms": 100,
+    "vocation": "knight", "hp": 25000, "mana": 8000, "taken": 0.83, "damage": 1.0, "step_ms": 100,
     "delay": {"median_s": 0.15, "spread": 0.4}, "heal_delay": {"median_s": 0.3, "spread": 0.4},
     "attack": [{"spell": "exori gran", "min_targets": 3}, {"spell": "exori min", "min_targets": 3}, {"spell": "exori mas", "min_targets": 3}, {"spell": "exori amp kor", "min_targets": 1},
                {"spell": "exori gran", "min_targets": 1}, {"spell": "exori min", "min_targets": 1}],
     "auto": "auto knight", "auto_every_s": 2.0,
     "cooldowns": {"exori mas": 6, "exori amp kor": 14},
     "heal": [{"spell": "exura med ico", "who": "self", "below": 95}],
-    "potions": [{"name": "health potion", "hp": 1000, "hp_below": 45}, {"name": "mana potion", "mana": 300, "mana_below": 50}],
-    "leech": {"life": 8, "mana": 4}
+    "potions": [{"name": "health potion", "hp": 1000, "hp_below": 70}, {"name": "mana potion", "mana": 300, "mana_below": 50}],
+    "leech": {"life": 40, "mana": 4}
   },
   "paladin": {
-    "vocation": "paladin", "hp": 17000, "mana": 22000, "taken": 0.6, "damage": 1.0, "step_ms": 130,
+    "vocation": "paladin", "hp": 17000, "mana": 22000, "taken": 0.94, "damage": 1.0, "step_ms": 130,
     "delay": {"median_s": 0.29, "spread": 0.4}, "heal_delay": {"median_s": 0.3, "spread": 0.4},
     "attack": [{"spell": "exevo tempo mas san", "min_targets": 5, "when": "new_box"}, {"spell": "exevo mas san", "min_targets": 7}, {"spell": "exori dir moe", "min_targets": 2},
                {"spell": "exevo mas san", "min_targets": 4}, {"spell": "exori dir san", "min_targets": 1}, {"spell": "exori dir moe", "min_targets": 1}],
     "auto": "auto paladin", "auto_every_s": 2.0,
     "cooldowns": {"exevo tempo mas san": 20},
     "heal": [{"spell": "exura gran san", "who": "self", "below": 90}],
-    "potions": [{"name": "spirit potion", "hp": 500, "mana": 250, "hp_below": 50, "mana_below": 60}],
-    "leech": {"life": 8, "mana": 4},
+    "potions": [{"name": "spirit potion", "hp": 500, "mana": 250, "hp_below": 70, "mana_below": 60}],
+    "leech": {"life": 45, "mana": 4},
     "follow": {"distance": 2, "nearer": 0.15, "farther": 0.19, "distance_weight": 1.0, "straight": 0.4, "avoid": 0.1, "leave_delay_s": 2.2, "settle_every_s": 1.0}
   },
   "druid": {
-    "vocation": "druid", "hp": 9000, "mana": 40000, "taken": 0.45, "damage": 1.0, "step_ms": 120,
+    "vocation": "druid", "hp": 9000, "mana": 40000, "taken": 1.15, "damage": 1.0, "step_ms": 120,
     "delay": {"median_s": 0.18, "spread": 0.4}, "heal_delay": {"median_s": 0.2, "spread": 0.4},
     "attack": [{"spell": "exevo tera hur", "min_targets": 3}, {"spell": "exevo fur tera", "min_targets": 2}, {"spell": "exevo tera hur", "min_targets": 1}, {"spell": "exevo fur tera", "min_targets": 1}],
     "auto": null,
     "cooldowns": {"exevo fur tera": 4},
-    "heal": [{"spell": "exura vita", "who": "self", "below": 75}, {"spell": "exura sio", "who": "leader", "below": 101, "every_s": 1.2}],
+    "heal": [{"spell": "exura gran mas res", "who": "weakest", "below": 60}, {"spell": "exura vita", "who": "self", "below": 50}, {"spell": "exura sio", "who": "leader", "below": 101, "every_s": 1.2}],
     "potions": [{"name": "mana potion", "mana": 500, "mana_below": 60}],
-    "leech": {"life": 0, "mana": 4},
+    "leech": {"life": 18, "mana": 4},
     "follow": {"distance": 4, "nearer": 0.26, "farther": 0.05, "distance_weight": 1.0, "straight": 0.4, "avoid": 0.5, "leave_delay_s": 0.9, "settle_every_s": 1.0}
   },
   "sorcerer": {
-    "vocation": "sorcerer", "hp": 9000, "mana": 40000, "taken": 0.45, "damage": 1.0, "step_ms": 120,
+    "vocation": "sorcerer", "hp": 9000, "mana": 40000, "taken": 1.05, "damage": 1.0, "step_ms": 120,
     "delay": {"median_s": 0.17, "spread": 0.4}, "heal_delay": {"median_s": 0.3, "spread": 0.4},
     "attack": [{"spell": "exevo gran mas flam", "min_targets": 8}, {"spell": "exevo gran flam hur", "min_targets": 3}, {"spell": "exevo gran vis lux", "min_targets": 7}, {"spell": "exevo max mort", "min_targets": 5},
                {"spell": "exevo mort ora", "min_targets": 3}, {"spell": "exevo gran flam hur", "min_targets": 1}, {"spell": "exevo mort ora", "min_targets": 1}],
@@ -88,19 +88,19 @@
     "cooldowns": {"exevo mort ora": 4, "exevo gran mas flam": 36},
     "heal": [{"spell": "exura max vita", "who": "self", "below": 65}, {"spell": "exura vita", "who": "self", "below": 90}],
     "potions": [{"name": "mana potion", "mana": 500, "mana_below": 60}],
-    "leech": {"life": 0, "mana": 4},
+    "leech": {"life": 25, "mana": 4},
     "follow": {"distance": 3, "nearer": 0.17, "farther": 0.42, "distance_weight": 1.0, "straight": 0.2, "avoid": 0.5, "leave_delay_s": 1.3, "settle_every_s": 1.0}
   },
   "monk": {
-    "vocation": "monk", "hp": 17000, "mana": 14000, "taken": 0.5, "damage": 1.0, "step_ms": 110,
+    "vocation": "monk", "hp": 17000, "mana": 14000, "taken": 0.83, "damage": 1.0, "step_ms": 110,
     "delay": {"median_s": 0.18, "spread": 0.4}, "heal_delay": {"median_s": 0.3, "spread": 0.4},
     "attack": [{"spell": "exori gran mas nia", "min_targets": 5}, {"spell": "exori mas nia", "min_targets": 5}, {"spell": "exori gran mas pug", "min_targets": 4}, {"spell": "exori mas amp pug", "min_targets": 5},
                {"spell": "exori med pug", "min_targets": 2}, {"spell": "exori mas pug", "min_targets": 1}, {"spell": "exori med pug", "min_targets": 1}],
     "auto": "auto monk", "auto_every_s": 2.0,
     "cooldowns": {"help": "The two nia spells need charges that the simulator does not have; these values give the usual intervals of the recordings (26 and 25 s).", "exori gran mas nia": 24, "exori mas nia": 22, "exori gran mas pug": 7.5},
-    "heal": [{"spell": "exura gran tio", "who": "self", "below": 90}],
+    "heal": [{"spell": "exura mas nia", "who": "weakest", "below": 60}, {"spell": "exura tio sio", "who": "leader", "below": 90}, {"spell": "exura gran tio", "who": "self", "below": 90}],
     "potions": [{"name": "mana potion", "mana": 300, "mana_below": 60}],
-    "leech": {"life": 8, "mana": 4},
+    "leech": {"life": 30, "mana": 4},
     "follow": {"distance": 2, "nearer": 0.15, "farther": 0.15, "distance_weight": 1.0, "straight": 0.4, "avoid": 0.0, "leave_delay_s": 2.0, "settle_every_s": 1.0}
   }
 }

@@ -1,8 +1,8 @@
 # Examples
 
 Six comparisons with `party-circuit`, version 0.2.0: seeds 201 to 230 (not used for the fit or the validation), 30 minutes after 5 minutes of warm-up. They are
-results of an invented cave with one kind of party. 18 of the 39 checks against recorded hunts that were not used for the fit fail ([VALIDATION.md](VALIDATION.md)), and damage
-taken was not checked.
+results of an invented cave with one kind of party. In that version 18 of the 39 checks against recorded hunts that were not used for the fit fail (now 20, [VALIDATION.md](VALIDATION.md)), and damage
+taken was not checked. The examples were not run again with version 0.3.0, where the party takes about 2.5 times the damage.
 
 Tables: mean difference of the 30 pairs against the base, 95 % range in brackets. `ns` (no effect shown) is followed by the smallest effect that 80 % of such
 comparisons would find. The commands also print the new value, the pairs up, down and same, and all party metrics. `--metric "druid.*"` adds the values of one

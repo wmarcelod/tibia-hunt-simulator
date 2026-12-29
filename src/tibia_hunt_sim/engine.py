@@ -300,6 +300,9 @@ class Run:
             self.at(t + round(s.delay_s * 1000), Run.burst, (p, s, A, luck, self.count_near(centre, 3) >= 8))
         else:
             self.hit(p, s, T, luck)
+        if s.heal_self:
+            self.give(p, s.heal_self)
+            self.share(p, s, p)
         pl.care(self, p)                                             # the spell cost mana
 
     def burst(self, what: tuple) -> None:
@@ -370,13 +373,24 @@ class Run:
         if t >= self.warm:
             p.tally.healthy[s.words] = p.tally.healthy.get(s.words, 0) + (q.hp >= .95 * q.hp_max)
         Q = [o for o in self.players if o.i in area(self.world, s.shape, p.i)] if s.shape else [q]
-        for o in Q:
-            self.give(o, s.heal * (1 + s.spread * (2 * p.heal_rng.random() - 1)))
+        for o in Q:                                                  # with a value of his own the caster gets that one, also in the circle of a mass heal
+            if not (o is p and s.shape and s.heal_self):
+                self.give(o, s.heal * (1 + s.spread * (2 * p.heal_rng.random() - 1)))
+        if s.heal_self and (s.shape or q is not p):
+            self.give(p, s.heal_self)
+        self.share(p, s, q)
         if t >= self.warm:
             y = p.tally
             y.mana_used += s.mana
             y.spells.setdefault(s.words, [0, 0, 0., 0, 0])[0] += 1
             self.show(p.name, 'healing', (), p.i, s.words, q.name)
+
+    def share(self, p: pl.Player, s, q: pl.Player | None) -> None:
+        """One more member in reach gets a heal too: the one who misses most, not the one that was healed just now."""
+        if s.heal_other:
+            O = [o for o in self.players if o is not q and o.hp < o.hp_max and self.world.distance(p.i, o.i) <= (s.range or 7)]
+            if O:
+                self.give(min(O, key=lambda o: o.hp / o.hp_max), s.heal_other)
 
     def drink(self, p: pl.Player, q: pl.Potion) -> None:
         self.give(p, q.hp)

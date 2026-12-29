@@ -343,7 +343,18 @@ def of_rows(records: Iterable[dict]) -> fr.Reading:
 
 
 def load(path: str | Path, screen: str | None = None) -> fr.Reading:
-    """A file or a folder -> the reading of one screen, with roles, bars and numbers when they are in the data."""
+    """A file or a folder -> the reading of one screen, with roles, bars and numbers when they are in the data.  Without monsters that never walk: the simulator
+    has none, and a party does not kill them for a box."""
+    r = _load(path, screen)
+    names = {n for p in r.pictures for _, n, *_ in p.monsters}
+    if (still := set(fr.fixed_ones(r, names))) and names - still:
+        for p in r.pictures:
+            p.monsters, p.more = ([m for m in V if m[1] not in still] for V in (p.monsters, p.more))
+        r.notes.append(f"{', '.join(sorted(still))}: did not walk in the video. The simulator has no monsters that stand still, so they were left out")
+    return r
+
+
+def _load(path: str | Path, screen: str | None = None) -> fr.Reading:
     if not is_folder(path):
         r = of_rows(fr.rows_of(path, (*fr.USED, 'member')))
         if screen and screen != r.me:

@@ -1,0 +1,13 @@
+{
+  "help": "Health and experience of monsters as public fan pages list them (tibia.gg, tibia-wiki.com, tibiaiq.com, read in December 2026). from-reading uses them for names that it finds in a video and that you did not give with --health. Add your own lines.",
+  "Oozing Carcass":      {"hp": 27500, "xp": 20980},
+  "Meandering Mushroom": {"hp": 29100, "xp": 21980},
+  "Rotten Man-maggot":   {"hp": 31100, "xp": 22625},
+  "Sopping Carcass":     {"hp": 32700, "xp": 23425},
+  "Darklight Emitter":   {"hp": 27500, "xp": 20600},
+  "Converter":           {"hp": 29600, "xp": 21425},
+  "Darklight Construct": {"hp": 32200, "xp": 22050},
+  "Wandering Pillar":    {"hp": 37000, "xp": 23200},
+  "Walking Pillar":      {"hp": 38000, "xp": 24300},
+  "Walking Dread":       {"hp": 25000, "xp": 18000}
+}

@@ -29,6 +29,17 @@ ROWS = {'lap_s': 'seconds of a lap (median)', 'boxes_per_lap': 'stops of 4 s or 
 OF_MEMBER = {'distance': 'tiles from {} to the leader, mean', 'health_p5': 'health of {} in %: 5 % of the time it is lower', 'damage_share_pct': 'share of {} in the damage',
              'taken_per_h': 'damage that {} took'}
 FITTED = 'box_monsters', 'monsters_per_lap', 'monsters_per_h', 'box_s'
+
+
+def fitted(k: str, truth: dict) -> bool:
+    """Was this value of the first part used to set the scenario?  With known kills the new monsters are not."""
+    if k.endswith('.damage_share_pct'):
+        return 'share' in truth
+    if k.endswith('.taken_per_h'):
+        return 'taken' in truth
+    return k in ('box_monsters', 'box_s', 'kills_per_h') if 'kills_per_h' in truth else k in FITTED
+
+
 NO_CHECK = 'gone_per_h',                                             # the reader often does not see the last low health, so the recording has too few
 
 
@@ -102,7 +113,7 @@ def check(r: fr.Reading, runs: int = 5, say: Callable[[str], None] | None = None
         m = sum(S) / len(S) if S else None
         rows.append({'name': k, 'recorded': v, 'n': n, 'first_part': first[k][0], 'simulated': m, 'low': min(S, default=None), 'high': max(S, default=None),
                      'parts': [min(O), max(O)] if len(O) >= FEW_PARTS else None, 'parts_n': len(O), 'inside': None if m is None or v is None or len(O) < FEW_PARTS else min(O) <= m <= max(O),
-                     'fitted': k in FITTED and bool(more.get('fit')), 'checked': k not in NO_CHECK})
+                     'fitted': fitted(k, report['truth']) and bool(more.get('fit')), 'checked': k not in NO_CHECK})
     return {'rows': rows, 'me': report['me'], 'leader': report['leader'], 'minutes': [a.seconds / 60, b.seconds / 60], 'sim_minutes': minutes, 'runs': runs, 'seeds': [201, 200 + runs],
             'parts_minutes': P[0].seconds / 60, 'parts': len(P), 'miss': report['miss'], 'fit': bool(more.get('fit')), 'way': report['way'], 'laps': report['laps']['n'], 'notes': report['notes']}
 

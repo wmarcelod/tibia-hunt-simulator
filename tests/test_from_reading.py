@@ -6,7 +6,7 @@ import re
 
 import pytest
 
-from tibia_hunt_sim import export, from_reading as fr
+from tibia_hunt_sim import export, from_reading as fr, hunt_data
 from tibia_hunt_sim.engine import Result, Run, run
 from tibia_hunt_sim.scenario import load
 
@@ -67,7 +67,7 @@ def square(side=30, laps=4, speed=5, other_floor=False, step=.5):
 
 @pytest.fixture(scope='module')
 def hunt():
-    return run(load('party-circuit'), 9, 14, 3, record=export.FPS)   # on some seeds a long wait on the way is taken for one more place
+    return run(load('party-circuit'), 1, 14, 3, record=export.FPS)   # on 7 of the seeds 1 to 14 a long wait on the way is taken for one more place
 
 
 @pytest.fixture(scope='module')
@@ -445,6 +445,51 @@ def test_fit_finds_the_factors(rows, monkeypatch):
     d.given = {n: 80000. for n in s['species'] if n != 'help'}       # known health: the damage moves
     s, _ = fr.tune(d, report, True, 0, 1, None)
     assert s['damage_factor'] == pytest.approx(2.2, rel=.05) and 'health: as you gave it' in fr.text(report | {'health_given': d.given})
+
+
+def test_fit_with_known_kills_shares_and_damage_taken(rows, monkeypatch):
+    """The reader counts a fifth too many monsters.  With the kills of the log this does not matter, and each member gets his share and his damage taken."""
+    d, report = fr.draft(fr.read(rows))
+    M = {k: v for k, (v, _) in report['reading'].items()}
+    names = [n for n in d.base['players'] if n != 'help']
+    share = {n: (i + 1) / sum(range(1, len(names) + 1)) for i, n in enumerate(names)}
+    report['truth'] = {'kills_per_h': 1500., 'kills_from': 'log', 'damage_per_h': 6e7, 'share': share, 'taken_per_h': 1e6 * len(names), 'taken': dict.fromkeys(names, 1e6), 'taken_from': 'log'}
+
+    def world(s, seed, minutes, me, miss):                           # 150 points are 1500 kills; a member with damage 1 and taken 1 deals 1 part and takes 2 million
+        P = {n: s['players'][n] for n in names}
+        dealt, p = sum(q['damage'] for q in P.values()), s['monsters']['points'] / 150
+        return Result(M | {'box_monsters': M['box_monsters'] * p, 'monsters_per_lap': 9e9, 'true.kills_per_h': 1500 * p, 'true.kills_per_lap': 1., 'true.box_monsters': 1.,
+                           'true.damage_per_h': 6e7 * s['damage_factor'], 'true.damage_taken_per_h': 1., 'true.zero_health_per_h': 0.}
+                      | {f'true.{n}.damage_share_pct': 100 * q['damage'] / dealt for n, q in P.items()} | {f'true.{n}.damage_taken_per_h': 2e6 * q['taken'] for n, q in P.items()}, [], [])
+    monkeypatch.setattr(fr, 'eye', world)
+    s, _ = fr.tune(d, report, True, 1, 1, None)
+    json.dumps(report)
+    P = {n: s['players'][n] for n in names}
+    assert s['monsters']['points'] == pytest.approx(150, rel=.05), 'the count of the reader is not used'
+    assert all(P[n]['damage'] / sum(q['damage'] for q in P.values()) == pytest.approx(share[n], rel=.05) and P[n]['taken'] == pytest.approx(.5, rel=.02) for n in names)
+    said = fr.text(report)
+    assert 'kills per hour: 1,500 (from the log of the game)' in said and 'players.*.taken' in said and 'as many monsters as in the video' in said
+    assert ' no ' in next(l for l in said.splitlines() if l.startswith('monsters_per_lap')), 'it was not fitted'
+
+
+def test_kills_from_the_panel_when_the_health_is_known():
+    r = fr.read(square())
+    a, b = r.pictures[0].t - r.step, r.pictures[-1].t
+    who = {n: n.lower() for n in r.pictures[0].players}
+    r.numbers = hunt_data.Numbers(sums={(w, n): [(a, b, v * (b - a) / 3600)] for w, v in (('damage', 3e7), ('healing', 4.3e6)) for n in who})
+    k = len(who)
+    T = fr.truth(r, who, {'Slow Beast': 20000., 'Big Beast': 40000.}, {'Slow Beast': .5, 'Big Beast': .5})
+    assert T['kills_per_h'] == pytest.approx(k * 3e7 / 30000) and T['kills_from'] == 'panel' and T['taken_per_h'] == pytest.approx(k * 5e6) and 'taken' not in T
+    assert 'kills_per_h' not in fr.truth(r, who, {'Slow Beast': 20000.}, {'Slow Beast': .5, 'Big Beast': .5}), 'half of the health is not known'
+    r.numbers = None
+    assert fr.truth(r, who, {}, {}) == {}
+
+
+def test_a_totem_that_a_reader_mixes_up_is_still_a_totem():
+    walk = lambda t, wide: (100 + (3 if t % wide == 0 else 0), 100)
+    P = [fr.Picture(t=.5 * i, run=0, place=(100, 100), players={}, monsters=[(m, n, (walk(i // 2, w)[0] + m, 100), 100.) for m, n, w in ((1, 'Hound', 2), (2, 'Rat', 2), (3, 'Totem', 20))])
+         for i in range(400)]
+    assert fr.fixed_ones(fr.Reading(step=.5, me='', pictures=P, casts=[], party=[]), ['Hound', 'Rat', 'Totem']) == ['Totem']
 
 
 def test_broken_lines(tmp_path):

@@ -75,6 +75,8 @@ class Spell:
     range: int = 0
     damage: float = 0.                                               # mean for each monster hit
     heal: float = 0.
+    heal_self: float = 0.                                            # for the caster: with an attack, or when he heals another one
+    heal_other: float = 0.                                           # for one more member in reach, the caster too: the one who misses most
     spread: float = .3
     type: str = 'physical'
     delay_s: float = 0.
@@ -87,7 +89,7 @@ class Spell:
         for f, allowed in (('group', ('attack', 'healing', 'auto')), ('aim', AIMS), ('type', TYPES)):
             if getattr(self, f) not in allowed:
                 raise ValueError(f"spells.{self.words}.{f}: {getattr(self, f)!r} is not one of {', '.join(allowed)}")
-        for f in 'cooldown_s', 'group_s', 'mana', 'range', 'damage', 'heal', 'spread', 'delay_s', 'second_group_s':
+        for f in 'cooldown_s', 'group_s', 'mana', 'range', 'damage', 'heal', 'heal_self', 'heal_other', 'spread', 'delay_s', 'second_group_s':
             v = getattr(self, f)
             if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
                 raise ValueError(f'spells.{self.words}.{f}: a number from 0 is needed, not {v!r}')

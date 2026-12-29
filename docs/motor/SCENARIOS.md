@@ -175,6 +175,8 @@ The known spells are in `src/tibia_hunt_sim/data/spells.json`. Change or add:
 | `second_group`, `second_group_s` | none | spells with the same second group block each other |
 | `mana`, `range` | 0 | cost, and most tiles to the target |
 | `damage`, `heal`, `spread` | 0, 0, 0.3 | mean for each target, uniform from 1 - spread to 1 + spread |
+| `heal_self` | 0 | health for the caster of an attack spell, or when he heals another player. In a mass heal it replaces `heal` for him |
+| `heal_other` | 0 | health for one more member in reach, the one who misses most |
 | `type` | `physical` | damage type, for the `factors` of a species |
 | `delay_s` | 0 | the spell hits this long after the cast, on the tiles chosen at the cast |
 | `shape`, `aim` | none, `self` | area and default aim |

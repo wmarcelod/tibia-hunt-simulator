@@ -81,9 +81,10 @@ Documentação (em inglês): [valores do cenário](docs/motor/SCENARIOS.md), [ce
 
 ## Limites
 
-- A simulação é uma estimativa. 21 de 39 valores batem com hunts gravadas ([validação](docs/motor/VALIDATION.md)). Quando os valores da gravada e
+- A simulação é uma estimativa. 19 de 39 valores batem com hunts gravadas ([validação](docs/motor/VALIDATION.md)). Quando os valores da gravada e
   da simulada ficam longe na sua hunt, a lista não é confiável.
 - A medida é mortes por hora, não experiência nem lucro.
+- A vida simulada cai demais. Menor vida, mortes de jogador e poções não são confiáveis.
 - Criatura fora da tela, ou que não foi lida, não aparece no tabuleiro.
 - A área é desenhada nas magias em volta de quem lança e, quando a direção foi lida, na frente. Área em volta de um alvo não é desenhada.
 - As criaturas não têm identidade entre duas imagens, então pulam de casa em casa.

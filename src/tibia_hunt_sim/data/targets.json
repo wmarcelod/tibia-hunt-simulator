@@ -10,7 +10,7 @@
   "standing": "like hunts, but at least 10 % of the middle wider: where somebody stands is known to about 1 s and the invented cave has other walls",
   "pooled": "one value for all hunts together, 15 % up and down"
 },
-"scenario": "party-circuit", "minutes": 30, "fit_seeds": "1-8", "report_seeds": "161-180",
+"scenario": "party-circuit", "minutes": 30, "fit_seeds": "1-8", "report_seeds": "181-200",
 "fit": {
   "help": "The settings that the fit may move, with the values that it tries. Score: sum over the fitted values of ((simulated - middle of recorded) / half width of pass) squared.",
   "monsters.damage": [1.0, 1.25, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.2, 2.3, 2.5],

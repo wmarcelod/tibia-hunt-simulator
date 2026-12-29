@@ -29,7 +29,7 @@ from . import export
 from .engine import Result, run
 from .experiment import low_priority, number, run_all, table
 from .scenario import FOLDER, check
-from .spells import spells
+from .spells import DATA, spells
 
 if TYPE_CHECKING:
     from . import hunt_data
@@ -44,6 +44,7 @@ SAME = 3                                                             # tiles bet
 FEW_PLACES = .7                                                      # the usual lap has fewer places than this part of a lap: the laps do not agree
 NO_LAP_S = 300.                                                      # longest way that is used when nobody comes back to the same place
 MISS = .3                                                            # share of the monsters that a reader misses in 1080p, from the README of tibia-vod-reader
+PANEL_HEALS = .86                                                    # healing of the Party Hunt panel for each point of damage taken: .84 to .88 in four hunts that have both
 VOCATIONS = 'knight', 'paladin', 'druid', 'sorcerer', 'monk'
 ENDINGS = {'ico': 'knight', 'san': 'paladin', 'pug': 'monk', 'nia': 'monk', 'tio': 'monk'}      # last word of spells that only one vocation has
 
@@ -557,7 +558,8 @@ def lives(r: Reading, wait: float = 15., speed: float = 3.) -> list[Life]:
 
 
 def fixed_ones(r: Reading, names: Iterable[str]) -> list[str]:
-    """Species that do not walk: in 50 or more cases of 1 s, less than 2 % moved two tiles."""
+    """Species that do not walk: in 50 or more cases of 1 s, less than 2 % moved two tiles, or less than .45 of the usual part: a reader mixes up two that
+    stand near each other, so a totem seems to jump now and then."""
     k, before = round(1 / r.step), defaultdict(dict)
     n, moved = Counter(), Counter()
     for i, p in enumerate(r.pictures):
@@ -566,7 +568,8 @@ def fixed_ones(r: Reading, names: Iterable[str]) -> list[str]:
                 n[name] += 1
                 moved[name] += far(before[m][i - k], q) >= 2
             before[m][i] = q
-    return [x for x in names if n[x] >= 50 and moved[x] < .02 * n[x]]
+    part = {x: moved[x] / n[x] for x in names if n[x] >= 50}
+    return [x for x, v in part.items() if v < max(.02, .45 * median(part.values()))]
 
 
 def died(r: Reading, k: Life, low: float = 35.) -> bool:
@@ -822,6 +825,8 @@ class Values:
     health: float                                                    # of the monsters without a given health
     damage: float                                                    # damage_factor
     rate: float                                                      # leader.leave.rate
+    damage_of: dict[str, float] = field(default_factory=dict)        # players.*.damage and players.*.taken; empty: as in the base
+    taken_of: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -862,6 +867,9 @@ class Draft:
         for n, k in s['species'].items():
             if n != 'help':
                 k['hp'] = round(self.given.get(n) or max(100, round(float(v.health), -2)))
+        for key, of in ('damage', v.damage_of), ('taken', v.taken_of):
+            for n, x in of.items():
+                s['players'][n][key] = float(f'{x:.3g}')
         return s, [*(f'; {l}' for l in self.comment), *rows]
 
 
@@ -904,6 +912,11 @@ def draft(r: Reading, leader: str | None = None, given: dict[str, str] | None = 
             if not low <= v <= high:
                 raise ValueError(f'--{what}: {n}={v:g} is not between {low} and {high:,.0f}')
             fixed[what, k] = v
+    listed = {k.lower(): v for k, v in json.loads((DATA / 'monsters.json').read_text('utf-8')).items() if k != 'help'}
+    public = [k for k in kinds if ('health', k) not in fixed and k.lower() in listed]
+    for k in public:
+        fixed['health', k] = listed[k.lower()]['hp']
+        fixed.setdefault(('xp', k), listed[k.lower()]['xp'])
     base = json.loads((FOLDER / 'party-circuit.json').read_text('utf-8'))
     old = [k for n, k in base['species'].items() if n != 'help']
     usual = {k: round(sum(q[k] for q in old) / len(old)) for k in ('speed', 'melee')} | {k: old[0][k] for k in ('melee_spread', 'areas')}
@@ -979,7 +992,8 @@ def draft(r: Reading, leader: str | None = None, given: dict[str, str] | None = 
         'species': kinds, 'rare': rare,
         'follow': {role[n]: {'n': sum(h['box'].values()), 'box': dict(sorted(h['box'].items())), 'way': dict(sorted(h['way'].items())),
                              'leave_n': len(h['late']), 'used': follow_of(h)} for n, h in held.items()},
-        'attack': cast, 'heal': rhythm, 'reading': M, 'health_given': d.given, 'notes': list(r.notes)}
+        'attack': cast, 'heal': rhythm, 'reading': M, 'health_given': d.given, 'health_public': public, 'notes': list(r.notes),
+        'truth': truth(r, role, d.given, {n: k / len(V) for n, k in kinds.items()})}
     note = report['notes'].append
     if B.away:
         note(f'{B.away} tiles where monsters stood have no known way from the route and were left out')
@@ -991,8 +1005,6 @@ def draft(r: Reading, leader: str | None = None, given: dict[str, str] | None = 
     if cast['unknown']:
         note('attack spells that the simulator does not know were left out, so the others are cast more often: ' +
              ', '.join(f'{w} ({n})' for w, n in cast['unknown'].items()) + '. Add them in the blocks spells and players.*.attack')
-    if fast := fixed_ones(r, kinds):
-        note(f"{', '.join(fast)}: did not walk in the video. The simulator has no monsters that stand still, so here they follow like the others")
     if (part := sum(L in p.players for p in r.pictures) / len(r.pictures)) < .6:
         note(f'the leader is in the picture only {100 * part:.0f} % of the time: stops and distances come from this part')
     if W.left:
@@ -1046,13 +1058,37 @@ def eye(scenario: dict, seed: int, minutes: float, me: str = '', miss: float = M
     """Play the scenario, write it as a reading of the player ``me``, and measure that reading.  Names with ``true.`` come from the simulator itself."""
     r = run(scenario, seed, minutes, 4., record=export.FPS)
     M = measure(read(export.records(r, me, miss)), export.shown(scenario['leader']['who']))
-    return Result({k: v for k, (v, _) in M.items() if v is not None} | {f'true.{k}': v for k, v in r.metrics.items() if '.' not in k}, [], [])
+    return Result({k: v for k, (v, _) in M.items() if v is not None} | {f'true.{k}': v for k, v in r.metrics.items() if '.' not in k or k.endswith(OF_MEMBER)}, [], [])
 
 
+OF_MEMBER = '.damage_share_pct', '.damage_taken_per_h'
+KILLS = 'true.kills_per_h'
 GOAL = 'box_monsters', 'monsters_per_lap', 'box_s'                    # the first two are answered by the number of monsters, the third by leave.rate; no lap: per hour
 # How the logarithms of the mean of the first two and of the third answer to the logarithms of health, points and leave.rate.  Tried out on party-circuit and on
 # a scenario from a video, few runs each: good enough to find the direction, the rounds do the rest
 BY_HEALTH, BY_POINTS, BY_RATE = (.2, .9), (.9, .56), (0., -.3)
+
+
+def truth(r: Reading, role: dict[str, str], health: dict[str, float], share: dict[str, float]) -> dict:
+    """What the pictures do not show, but the log of the game or the Party Hunt panel does: kills per hour, the share of each member in the damage and the damage
+    that they take.  A missing key is not in the data.  Kills: the log, else damage of the panel / health of the monsters, when that is known for 90 % of them."""
+    N, out = r.numbers, {}
+    if not N:
+        return out
+    a, b = r.pictures[0].t - r.step, r.pictures[-1].t
+    dealt, taken, healing = ({k: N.rate(w, n, a, b)[0] for n, k in role.items()} for w in ('damage', 'taken', 'healing'))
+    full = lambda D: sum(D.values()) if D and all(v is not None for v in D.values()) else 0.
+    if total := full(dealt):
+        out |= {'damage_per_h': total, 'share': {k: v / total for k, v in dealt.items()}}
+    if kills := N.rate('kills', '', a, b)[0]:
+        out |= {'kills_per_h': kills, 'kills_from': 'log'}
+    elif total and (part := sum(share[n] for n in health)) >= .9 * sum(share.values()):
+        out |= {'kills_per_h': total / (sum(h * share[n] for n, h in health.items()) / part), 'kills_from': 'panel'}
+    if all_ := full(taken):
+        out |= {'taken_per_h': all_, 'taken': taken, 'taken_from': 'log'}
+    elif all_ := full(healing):
+        out |= {'taken_per_h': all_ / PANEL_HEALS, 'taken_from': 'panel'}
+    return out
 
 
 def tune(d: Draft, report: dict, fit: bool, runs: int, j: int, say: Callable[[str], None] | None) -> tuple[dict, list[str]]:
@@ -1060,13 +1096,18 @@ def tune(d: Draft, report: dict, fit: bool, runs: int, j: int, say: Callable[[st
 
     The health follows from a balance: damage of the party per hour = health x new monsters per hour of the video.  When the health was given, the
     damage follows from it.  ``fit`` also moves the number of monsters, until a box and a lap have as many as in the video, and leave.rate of the
-    leader, until a box lasts as long: at most six rounds of two short runs.  Nothing else is moved, so the other lines of the comparison are a test."""
+    leader, until a box lasts as long: at most six rounds of two short runs.  When the kills are known (``truth``) they are used in place of the new monsters:
+    a reader counts a monster again that it lost.  In every run each member also gets his share of the damage and the damage that he takes, when these are
+    known.  Nothing else is moved, so the other lines of the comparison are a test."""
     M, me, miss = {k: v for k, (v, _) in report['reading'].items()}, report['me'], report['miss']
     minutes = float(round(min(40., max(10., 3.5 * (M['lap_s'] or NO_LAP_S) / 60))))
-    goal = GOAL if M['lap_s'] else (GOAL[0], 'monsters_per_h', GOAL[2])
+    T, players = report['truth'], {n: p for n, p in d.base['players'].items() if n != 'help'}
+    M[KILLS] = T.get('kills_per_h')
+    goal = (GOAL[0], KILLS, GOAL[2]) if M[KILLS] else GOAL if M['lap_s'] else (GOAL[0], 'monsters_per_h', GOAL[2])
+    per_h = M[KILLS] or M['monsters_per_h']
     share = {n: k['share'] for n, k in d.base['species'].items() if n != 'help'}
     known = sum(h * share[n] for n, h in d.given.items()) / sum(share[n] for n in d.given) if d.given else 30000.
-    v = Values(report['born'], known, d.base['damage_factor'], d.base['leader']['leave']['rate'])
+    v = Values(max(5., report['born'] * per_h / M['monsters_per_h']), known, d.base['damage_factor'], d.base['leader']['leave']['rate'])
 
     def look(seeds: Iterable[int], what: str) -> list[dict[str, float]]:
         if say:
@@ -1080,38 +1121,52 @@ def tune(d: Draft, report: dict, fit: bool, runs: int, j: int, say: Callable[[st
     def balance(Q: list[dict[str, float]]) -> float:
         """Logarithm of the factor that the health needs (or 1 / factor for the damage)."""
         mean = sum(k * d.given.get(n, v.health) for n, k in share.items()) / sum(share.values())
-        return float(np.log(max(1., average(Q, 'true.damage_per_h')) / M['monsters_per_h'] / mean))
+        return float(np.log(max(1., average(Q, 'true.damage_per_h')) / per_h / mean))
 
     def move(x: float) -> Values:
         return replace(v, damage=min(100., max(.001, v.damage * np.exp(-x)))) if d.given else replace(v, health=min(1e7, max(100., v.health * np.exp(x))))
+
+    def members(v: Values, Q: list[dict[str, float]], share: bool = True) -> Values:
+        """Each member deals his share of the damage and takes as much as in the log, or all together as much as the healing of the panel says."""
+        A, B = {n: v.damage_of.get(n, p['damage']) for n, p in players.items()}, {n: v.taken_of.get(n, p['taken']) for n, p in players.items()}
+        near = lambda x, most: min(most, max(1 / most, x))
+        if share and 'share' in T:
+            A = {n: a * near(T['share'][n] / max(.001, average(Q, f'true.{n}.damage_share_pct') / 100), 1.6) for n, a in A.items()}
+        took = {n: max(1., average(Q, f'true.{n}.damage_taken_per_h') or 0.) for n in B}
+        if 'taken' in T:
+            B = {n: min(10., b * near(T['taken'][n] / took[n], 4.)) for n, b in B.items()}
+        elif 'taken_per_h' in T:
+            B = {n: min(10., b * near(T['taken_per_h'] / sum(took.values()), 4.)) for n, b in B.items()}
+        return replace(v, damage_of=A, taken_of=B)
     for n in range(2):
-        v = move(balance(look([1], f'health, run {n + 1} of 2')))
+        Q = look([1], f'health, run {n + 1} of 2')
+        v = members(move(balance(Q)), Q)
     rounds, best = [], None
     for n in range(6 if fit else 0):
         Q = look([2 * n + 1, 2 * n + 2], f'fit, round {n + 1} of 6')
         x = balance(Q)
         box, lap, long = (float(np.log(average(Q, k) / M[k])) if average(Q, k) and M[k] else 0. for k in goal)
         many = (box + lap) / 2
-        rounds.append(vars(v) | {k: average(Q, k) for k in goal})
+        rounds.append({k: x for k, x in vars(v).items() if not isinstance(x, dict)} | {k: average(Q, k) for k in goal})
         off = max(abs(x), abs(many), abs(long))
-        best = min(best or (off, v), (off, v), key=lambda q: q[0])
+        best = min(best or (off, v, Q), (off, v, Q), key=lambda q: q[0])
         if off < .06:                                                # two runs with other seeds differ by as much
             break
         gain = 1 / (1 + n / 2)                                       # smaller steps later, so that the chance of single runs averages out
         x = gain * min(.5, max(-.5, x))
         p = gain * min(.4, max(-.4, -(many + BY_HEALTH[0] * x) / BY_POINTS[0]))
         r = gain * min(.9, max(-.9, -(long + BY_HEALTH[1] * x + BY_POINTS[1] * p) / BY_RATE[1]))
-        v = replace(move(x), points=min(4 * report['born'], max(5., v.points * np.exp(p))), rate=min(20., max(.02, v.rate * np.exp(r))))
-    v = best[1] if best else v
+        v = replace(members(move(x), Q), points=min(4 * report['born'], max(5., v.points * np.exp(p))), rate=min(20., max(.02, v.rate * np.exp(r))))
+    v = members(best[1], best[2], share=False) if best else v
     s, rows = d.scenario(v)
     report |= {'fit': rounds, 'set': {'points': s['monsters']['points'], 'health': None if set(d.given) >= set(share) else round(float(v.health) / 100) * 100,
-                                      'damage_factor': s['damage_factor'], 'leave_rate': s['leader']['leave']['rate'],
+                                      'damage_factor': s['damage_factor'], 'leave_rate': s['leader']['leave']['rate'], 'damage_of': v.damage_of, 'taken_of': v.taken_of,
                                       'leave_default': d.base['leader']['leave']['rate'], 'minutes': minutes}}
     if runs:
         Q = look(range(101, 101 + runs), f'{runs} runs with new seeds')
         spread = lambda k: float(np.std([q[k] for q in Q], ddof=1)) if runs > 1 and all(k in q for q in Q) else None
         report |= {'simulated': {k: (average(Q, k), spread(k)) for k in COMPARED},
-                   'simulated_true': {k: average(Q, f'true.{k}') for k in ('kills_per_h', 'kills_per_lap', 'box_monsters')},
+                   'simulated_true': {k: average(Q, f'true.{k}') for k in ('kills_per_h', 'kills_per_lap', 'box_monsters', 'damage_taken_per_h', 'zero_health_per_h')},
                    'runs': {'n': runs, 'minutes': minutes, 'seeds': [101, 100 + runs]}}
         wrong = [k for k in ('lap_s', 'boxes_per_lap', 'box_s', 'box_monsters', goal[1]) if M[k] and abs((average(Q, k) or 0.) / M[k] - 1) > .2]
         if wrong:
@@ -1171,6 +1226,11 @@ def text(r: dict) -> str:
          '  ' + table(['box', 'x,y on the map', 'visits' if r['way'] else 'in laps', 'median s', 'n'], boxes).replace('\n', '\n  '),
          '  monsters (seen for 3 s or more): ' + ', '.join(f'{k} {v}' for k, v in r['species'].items()),
          f"  new monsters per {'hour' if r['way'] else 'lap'}: {n(M[per][0])}. One that the reader loses for a long time counts twice, one that it never sees is missing"]
+    H = r['truth']
+    if 'kills_per_h' in H:
+        L.append(f"  kills per hour: {n(H['kills_per_h'])} (" + ('from the log of the game)' if H['kills_from'] == 'log' else 'damage of the Party Hunt panel / health of the monsters)'))
+    if 'taken_per_h' in H:
+        L.append(f"  damage that the party takes per hour: {n(H['taken_per_h'])} (" + ('from the log of the game)' if H['taken_from'] == 'log' else f'healing of the Party Hunt panel / {PANEL_HEALS:g})'))
     for k, h in r['follow'].items():
         u = h['used']
         leaves = (f"{u['leave_delay_s']:g} s after him" if 'leave_delay_s' in u else 'after him: default, too few cases') + f" (n = {h['leave_n']})"
@@ -1186,20 +1246,22 @@ def text(r: dict) -> str:
                  'he can have waited for monsters or for another spell')
     if r['heal']:
         L.append(f"  {me}: heals the leader every {r['heal'][0]:.2f} s (median, n = {r['heal'][1]})")
-    goal = ', so that the damage of the party kills the new monsters of the video'
+    goal = f", so that the damage of the party kills {'as many monsters as in the video' if 'kills_per_h' in H else 'the new monsters of the video'}"
     L += ['', f"Set by runs of the simulator ({2 + 2 * len(r['fit'])} runs of {S['minutes']:g} min), not seen in the video",
           f"  health of the monsters: {n(S['health'])} for each{' that you did not give' if r['health_given'] else goal}" if S['health']
-          else '  health: as you gave it',
+          else '  health: ' + ('from data/monsters.json' if set(r['health_public']) >= set(r['health_given']) else 'as you gave it' + (', the others from data/monsters.json' if r['health_public'] else '')),
           f"  damage_factor: {S['damage_factor']:g}{goal if r['health_given'] else ' (default)'}",
           '  Only health divided by damage means something: both can be wrong by the same factor',
-          f"  monsters.points: {S['points']}, " + (f"so that a box and {'an hour' if r['way'] else 'a lap'} have as many as in the video" if r['fit']
+          *([f"  players.*.damage: {', '.join(f'{k} {v:.2f}' for k, v in S['damage_of'].items())}, so that each one has his share of the damage"] if 'share' in H else []),
+          *([f"  players.*.taken: {', '.join(f'{k} {v:.2f}' for k, v in S['taken_of'].items())}, so that {'each one takes' if 'taken' in H else 'all together take'} as much damage as in the video"] if 'taken_per_h' in H else []),
+          f"  monsters.points: {S['points']}, " + (f"so that a box and {'an hour' if r['way'] or 'kills_per_h' in H else 'a lap'} have as many as in the video" if r['fit']
                                                    else 'the new monsters of this way' if r['way'] else 'the new monsters per lap'),
           f"  leader.leave.rate: {S['leave_rate']:g} (default {S['leave_default']:g})" + (', so that a box lasts as long as in the video' if r['fit'] else ''),
           '', 'Defaults of party-circuit, not seen in the video',
           '  damage, areas and other habits of all players (characters of level 1200 to 1500); attack lists, health and mana of the others;',
           '  when the leader leaves a box; speed, hits and areas of the monsters, respawn time; XP is 0 when it was not given']
     if sim:
-        fitted = dict.fromkeys(NO_CHECK, 'no check') | ({'box_monsters': 'points', per: 'points', 'box_s': 'leave.rate'} if r['fit'] else {})
+        fitted = dict.fromkeys(NO_CHECK, 'no check') | ({'box_monsters': 'points', 'box_s': 'leave.rate'} | ({} if 'kills_per_h' in H else {per: 'points'}) if r['fit'] else {})
         R, T = r['runs'], r['simulated_true']
         pct = lambda k, a, b: '-' if None in (a, b) or not a or k in NO_CHECK else f'{100 * (b / a - 1):+.0f} %'
         both = lambda v, spread: n(v) + ('' if spread is None else f' +- {n(spread)}')
@@ -1209,7 +1271,8 @@ def text(r: dict) -> str:
                     [[k, n(M[k][0]), str(M[k][1]), both(*sim[k]), pct(k, M[k][0], sim[k][0]), fitted.get(k, 'no'), t] for k, t in COMPARED.items()
                      if (k == per or k != 'monsters_per_h') and not (r['way'] and k in ('lap_s', 'boxes_per_lap', 'monsters_per_lap', 'deaths_per_lap'))]),
               f"The simulator itself counts {n(T['kills_per_lap'])} kills per lap, {n(T['box_monsters'])} monsters in a box (within 5 tiles) and "
-              f"{n(T['kills_per_h'])} kills per hour.",
+              f"{n(T['kills_per_h'])} kills per hour{', the video has ' + n(H['kills_per_h']) if 'kills_per_h' in H else ''}.",
+              *([f"The party takes {n(T['damage_taken_per_h'])} damage per hour, in the video {n(H['taken_per_h'])}."] if 'taken_per_h' in H else []),
               *(['+- is the standard deviation of the runs.'] if R['n'] > 1 else []),
               'A line with "no" was not fitted: it shows how good the scenario is. "no check": the simulated monsters are read better than real ones.' +
               ('' if r['fit'] else ' --fit moves the number of monsters and one habit of the leader, so that the boxes are like those of the video.')]
